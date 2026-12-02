@@ -1718,6 +1718,20 @@ async function guardarFleteProgramacion() {
         return;
     }
 
+    // ── Validar que el vehículo exista y tenga documentación completa ──
+    const cleanPlaca = placa.replace(/[\s-]/g, '');
+    const resVeh = await window.SupabaseClient.vehiculos.getByPlaca(cleanPlaca, window.CURRENT_RAZON_SOCIAL || 'TYM');
+    const valDoc = window.SupabaseClient.vehiculos.validarDocumentacion(resVeh?.data);
+    if (!valDoc.ok) {
+        Swal.fire({
+            icon: 'error',
+            title: resVeh?.data ? 'Documentación Pendiente' : 'Vehículo no registrado',
+            text: valDoc.motivo,
+            background: '#1e293b', color: '#fff'
+        });
+        return;
+    }
+
     // ── Advertir si no hay facturas seleccionadas ─────────
     if (PG_PLANILLAS_ACUM.length > 0 && PG_FACTURAS_SEL.size === 0) {
         const c = await Swal.fire({

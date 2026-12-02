@@ -1,4 +1,4 @@
-﻿<!DOCTYPE html>
+<!DOCTYPE html>
 <html lang="es" data-theme="dark">
 
 <head>
@@ -676,6 +676,12 @@
                             <label>Afiliación EPS</label>
                             <input id="op_eps_afiliacion" placeholder="Empresa EPS">
                         </div>
+                        <div class="input-group" style="grid-column: 1 / -1; display:flex; align-items:center; gap:10px; padding:10px 12px; background:rgba(34,197,94,0.08); border:1px solid rgba(34,197,94,0.25); border-radius:8px;">
+                            <input type="checkbox" id="op_documentacion_completa" style="width:18px; height:18px; accent-color:#22c55e;">
+                            <label for="op_documentacion_completa" style="margin:0; cursor:pointer; color:#86efac; font-weight:600;">
+                                Documentación verificada y completa en la plataforma (requerido para asignar fletes a placas nuevas)
+                            </label>
+                        </div>
                     </div>
                     <div class="form-actions" style="gap: 10px; flex-wrap: wrap;">
                         <button id="btnRegistrarVehiculo" class="btn"
@@ -738,6 +744,7 @@
                                     <th>ARL</th>
                                     <th>EPS</th>
                                     <th>Ex. Médicos</th>
+                                    <th>Documentación</th>
                                     <th>Estado</th>
                                     <th class="actions-col">Acciones</th>
                                 </tr>
@@ -907,13 +914,86 @@
                             <div id="pagos-count-total" style="font-size:1.4rem; font-weight:700; color:#3b82f6;">0</div>
                             <div id="pagos-total-total" style="font-size:0.85rem; color:#3b82f6;">$0</div>
                         </div>
-                        <div style="margin-left:auto; display:flex; align-items:center; gap:10px;">
+                        <div style="margin-left:auto; display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
+                            <button id="btnVerInformeQuincena" onclick="toggleInformeQuincena()" class="btn btn-secondary" style="font-size:0.8rem; padding:8px 14px; background:rgba(139,92,246,0.18); border-color:rgba(139,92,246,0.45); color:#c4b5fd;">
+                                <i class="ri-file-chart-line"></i> Informe Placa / Cédula
+                            </button>
+                            <button id="btnExportarQuincenaExcel" onclick="exportarInformeQuincenaExcel()" class="btn" style="font-size:0.8rem; padding:8px 14px; background:#0ea5e9; border-color:#0ea5e9; color:#fff;">
+                                <i class="ri-file-excel-2-line"></i> Exportar Informe
+                            </button>
                             <button id="btnSeleccionarTodos" onclick="seleccionarTodosPagos()" class="btn btn-secondary" style="font-size:0.8rem; padding:8px 14px;">
                                 <i class="ri-checkbox-multiple-line"></i> Seleccionar todos
                             </button>
                             <button onclick="marcarFletesPagados()" class="btn btn-primary" style="font-size:0.8rem; padding:8px 16px; background: #22c55e; border-color: #22c55e;">
                                 <i class="ri-check-double-line"></i> Marcar pagados
                             </button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Informe consolidado de Quincena (por Cédula y por Placa+Cédula) -->
+                <div id="pagos-informe-quincena" style="display:none; padding:16px; border-bottom:1px solid rgba(255,255,255,0.1); background:rgba(15,23,42,0.55);">
+                    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px; flex-wrap:wrap; gap:10px;">
+                        <h3 style="margin:0; font-size:1rem; color:#e2e8f0; display:flex; align-items:center; gap:8px;">
+                            <i class="ri-user-search-line" style="color:#38bdf8;"></i>
+                            Informe de Quincena — Total a Pagar por Cédula y por Placa
+                        </h3>
+                        <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
+                            <span id="informe-quincena-periodo" style="font-size:0.78rem; color:#94a3b8;"></span>
+                            <button onclick="exportarInformeQuincenaExcel()" class="btn" style="font-size:0.78rem; padding:6px 12px; background:#0ea5e9; border-color:#0ea5e9; color:#fff;">
+                                <i class="ri-file-excel-2-line"></i> Descargar Excel Pagos
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- Sub-tabla 1: Resumen por Cédula del Contratista -->
+                    <div style="margin-bottom:20px;">
+                        <div style="font-size:0.8rem; font-weight:700; color:#38bdf8; margin-bottom:8px; text-transform:uppercase; letter-spacing:0.5px;">
+                            <i class="ri-id-card-line"></i> 1. Valor a Pagar por Cédula del Contratista (Consolidado)
+                        </div>
+                        <div class="table-container" style="max-height:280px; overflow-y:auto;">
+                            <table>
+                                <thead>
+                                    <tr>
+                                        <th>Cédula / NIT</th>
+                                        <th>Contratista / Dueño</th>
+                                        <th>Placas</th>
+                                        <th>Fletes</th>
+                                        <th>Bruto</th>
+                                        <th style="color:#fbbf24;">Retención</th>
+                                        <th style="color:#c4b5fd;">Seguridad</th>
+                                        <th style="color:#f9a8d4;">Vales</th>
+                                        <th style="color:#86efac;">Total a Pagar (Neto)</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="tablaInformeCedula"></tbody>
+                            </table>
+                        </div>
+                    </div>
+
+                    <!-- Sub-tabla 2: Detalle por Placa y Cédula del Contratista -->
+                    <div>
+                        <div style="font-size:0.8rem; font-weight:700; color:#c4b5fd; margin-bottom:8px; text-transform:uppercase; letter-spacing:0.5px;">
+                            <i class="ri-truck-line"></i> 2. Total a Pagar por Placa y Cédula del Contratista
+                        </div>
+                        <div class="table-container" style="max-height:320px; overflow-y:auto;">
+                            <table>
+                                <thead>
+                                    <tr>
+                                        <th>Placa</th>
+                                        <th>Cédula Contratista</th>
+                                        <th>Contratista / Dueño</th>
+                                        <th>Fletes</th>
+                                        <th>Bruto</th>
+                                        <th style="color:#fbbf24;">Retención</th>
+                                        <th style="color:#c4b5fd;">Seguridad</th>
+                                        <th style="color:#f9a8d4;">Vales</th>
+                                        <th style="color:#86efac;">Neto a Pagar</th>
+                                        <th>Estado</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="tablaInformePlacaCedula"></tbody>
+                            </table>
                         </div>
                     </div>
                 </div>
@@ -1844,12 +1924,109 @@
                         <label>EPS Afiliación</label>
                         <input id="edit-vehiculo-eps_afiliacion" placeholder="Detalle EPS">
                     </div>
+
+                    <div class="modal-section-title" style="grid-column: 1 / -1; margin-top: 15px;">
+                        <i class="ri-shield-check-line"></i> Verificación y Soportes Documentales
+                    </div>
+                    <div class="input-group" style="grid-column: 1 / -1; display:flex; align-items:center; gap:10px; padding:10px 12px; background:rgba(34,197,94,0.08); border:1px solid rgba(34,197,94,0.25); border-radius:8px;">
+                        <input type="checkbox" id="edit-vehiculo-documentacion_completa" style="width:18px; height:18px; accent-color:#22c55e;">
+                        <label for="edit-vehiculo-documentacion_completa" style="margin:0; cursor:pointer; color:#86efac; font-weight:600;">
+                            Documentación completa y aprobada en plataforma (habilita el vehículo para fletes)
+                        </label>
+                    </div>
+                    <div class="input-group">
+                        <label>Adjuntar SOAT (PDF/Img)</label>
+                        <input id="edit-vehiculo-file-soat" type="file" accept=".pdf,image/*">
+                        <small id="link-doc-soat" style="color:#38bdf8;"></small>
+                    </div>
+                    <div class="input-group">
+                        <label>Adjuntar Tecnomecánica</label>
+                        <input id="edit-vehiculo-file-tecno" type="file" accept=".pdf,image/*">
+                        <small id="link-doc-tecno" style="color:#38bdf8;"></small>
+                    </div>
+                    <div class="input-group">
+                        <label>Adjuntar Lic. Tránsito</label>
+                        <input id="edit-vehiculo-file-licencia" type="file" accept=".pdf,image/*">
+                        <small id="link-doc-licencia" style="color:#38bdf8;"></small>
+                    </div>
+                    <div class="input-group">
+                        <label>Adjuntar Contrato</label>
+                        <input id="edit-vehiculo-file-contrato" type="file" accept=".pdf,image/*">
+                        <small id="link-doc-contrato" style="color:#38bdf8;"></small>
+                    </div>
                 </div>
             </div>
 
             <div class="modal-footer">
                 <button class="btn btn-secondary" onclick="ocultarModalVehiculo()">Cancelar</button>
                 <button onclick="guardarCambiosVehiculo()" class="btn btn-primary">Guardar Cambios</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- MODAL CAMBIO DE DUEÑO / TRASPASO (Gestión Humana / Admin) -->
+    <div id="modalTraspasoVehiculo" class="modal-overlay">
+        <div class="modal-glass" style="max-width: 680px;">
+            <div class="modal-header">
+                <h3><i class="ri-exchange-line" style="color:#f59e0b;"></i> Cambio de Dueño / Traspaso — <span id="traspaso-placa-titulo"></span></h3>
+                <button class="btn-close-modal" onclick="ocultarModalTraspaso()"><i class="ri-close-line"></i></button>
+            </div>
+            <div class="modal-body" style="max-height: 75vh; overflow-y: auto;">
+                <div style="padding:10px 12px; border-radius:8px; background:rgba(245,158,11,0.1); border:1px solid rgba(245,158,11,0.3); color:#fbbf24; font-size:0.82rem; margin-bottom:14px;">
+                    <i class="ri-alert-line"></i>
+                    Al registrar un cambio de dueño, el vehículo quedará <strong>bloqueado para nuevos fletes</strong> hasta que Gestión Humana actualice y confirme la documentación del nuevo propietario.
+                </div>
+                <div class="form-grid-modal">
+                    <div class="input-group">
+                        <label>Nuevo Dueño / Contratista *</label>
+                        <input id="traspaso-contratista" placeholder="Nombre completo o Razón Social">
+                    </div>
+                    <div class="input-group">
+                        <label>Nueva Cédula / NIT *</label>
+                        <input id="traspaso-doc-contratista" placeholder="C.C. o NIT del nuevo dueño">
+                    </div>
+                    <div class="input-group">
+                        <label>Nuevo Titular Contrato</label>
+                        <input id="traspaso-titular" placeholder="Titular del contrato">
+                    </div>
+                    <div class="input-group">
+                        <label>Conductor Asignado</label>
+                        <input id="traspaso-conductor" placeholder="Nombre del conductor">
+                    </div>
+                    <div class="input-group">
+                        <label>Cédula Conductor</label>
+                        <input id="traspaso-cedula-conductor" placeholder="C.C. conductor">
+                    </div>
+                    <div class="input-group">
+                        <label>Teléfono Conductor</label>
+                        <input id="traspaso-telefono-conductor" placeholder="Teléfono">
+                    </div>
+                    <div class="input-group" style="grid-column: 1 / -1;">
+                        <label>Observaciones del Traspaso</label>
+                        <input id="traspaso-observaciones" placeholder="Ej: Venta de vehículo, actualización por Gestión Humana">
+                    </div>
+                    <div class="input-group" style="grid-column: 1 / -1; display:flex; align-items:center; gap:10px; padding:10px 12px; background:rgba(34,197,94,0.08); border:1px solid rgba(34,197,94,0.25); border-radius:8px;">
+                        <input type="checkbox" id="traspaso-docs-completos" style="width:18px; height:18px; accent-color:#22c55e;">
+                        <label for="traspaso-docs-completos" style="margin:0; cursor:pointer; color:#86efac; font-size:0.85rem;">
+                            El nuevo dueño ya entregó y cargó toda su documentación (desbloquear inmediatamente)
+                        </label>
+                    </div>
+                </div>
+
+                <div style="margin-top:16px;">
+                    <div style="font-size:0.8rem; font-weight:700; color:#94a3b8; margin-bottom:6px; text-transform:uppercase;">
+                        <i class="ri-history-line"></i> Historial de Dueños Anteriores
+                    </div>
+                    <div id="historialDuenosVehiculo" style="font-size:0.8rem; color:#cbd5e1; max-height:140px; overflow-y:auto;">
+                        Cargando historial...
+                    </div>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button class="btn btn-secondary" onclick="ocultarModalTraspaso()">Cancelar</button>
+                <button onclick="guardarTraspasoVehiculo()" class="btn btn-primary" style="background:#f59e0b; border-color:#f59e0b; color:#0f172a; font-weight:700;">
+                    <i class="ri-exchange-line"></i> Registrar Cambio de Dueño
+                </button>
             </div>
         </div>
     </div>

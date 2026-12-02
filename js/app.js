@@ -1,4 +1,4 @@
-﻿let FLOTA_VEHICULOS = [];
+let FLOTA_VEHICULOS = [];
 let ID_FLETE_EDITANDO = null;
 let CURRENT_SESSION = null; // Cache para la sesión
 let CACHED_FLETES = [];     // Cache para listados rápidos
@@ -207,49 +207,53 @@ const MAPA_PLACA_ZONA_SABADO = {
 
 const LISTA_AUXILIARES_ALPINA = [
     "NO APLICA",
-    "JHON WILSON GIRALDO CARVAJAL",
-    "YHONY ALEXANDER LOPEZ LOPEZ",
-    "ROVINSON TORRES RIVERA",
-    "JUAN ESTEBAN GALLEGO DIEZ",
-    "MILTON GILMER OSORIO CALLE",
-    "ARBEY DE JESUS LARGO LARGO",
-    "CESAR AUGUSTO CASTILLO LONDOÑO",
-    "JUAN JOSE CONTRERAS HERNANDEZ",
-    "ANDRES MATEO VILLALBA DIAZ",
-    "VICTOR ALFONSO PULGARIN MEJIA",
-    "CHRISTIAN DAVID CAICEDO MONTAÑO",
-    "JOSE ALEXANDER CONSTAIN PERLAZA",
-    "ADRIAN FELIPE MARTINEZ ORTEGON",
-    "CARLOS ANDRES PINEDA CANO",
-    "JUAN ALEJANDRO FRANCO MARIN",
-    "LUIS CARLOS CADAVID RESTREPO",
-    "BRAHIAN STIVEN VALENCIA IGLESIAS",
-    "JOHN EDWAR ZAPATA ACEVEDO",
-    "BRANDON STEVEN GIL BAEZ",
-    "JUAN MANUEL DELGADO NARVAEZ",
-    "YEISON DAVID RENDON SOTO",
-    "SEBASTIAN VILLADA VELASQUEZ",
-    "CAMILO ANDRES CONTRERAS RIVAS",
-    "JUAN DAVID QUINTERO GRAJALES",
+    "ABRAHAN ALBERTO RIOS RAMIREZ",
     "ANDRES FELIPE RIOS CAICEDO",
-    "QUEBIN ANDRES LOTERO ZAPATA",
-    "SANTIAGO HENAO MORALES",
-    "GERMAN GALVEZ CORTES",
-    "JHON FREDY MORENO",
-    "ELKIN GARCIA OCAMPO",
+    "ARBEY DE JESUS LARGO LARGO",
+    "BRAHIAN STIVEN VALENCIA IGLESIAS",
+    "BRAIAN STEVEN SEPULVEDA TOBON",
+    "BRANDON STEVEN GIL BAEZ",
     "CARLOS ALBERTO JIMENEZ JACOME",
-    "MANUEL ALEJANDRO RAMIREZ OVALLE",
-    "SAMUEL ANDRES ARIAS ARCILA",
-    "VALENTINA GARCIA GOMEZ",
-    "DANIELA CASTIBLANCO RAMIREZ",
-    "OSCAR MAURICIO RESTREPO MORENO",
-    "MICHAEL STEVEN HENAO RODRIGUEZ",
-    "JUAN CAMILO COCOMA OROZCO",
-    "JEFERSON ALEJANDRO TORRES COLMENARES",
+    "CARLOS ANDRES GOMEZ VILLA",
+    "CARLOS ANDRES PINEDA CANO",
+    "CESAR AUGUSTO CASTILLO LONDOÑO",
+    "CHRISTIAN DAVID CAICEDO MONTAÑO",
+    "ELKIN GARCIA OCAMPO",
+    "GERMAN GALVEZ CORTES",
+    "JAIDER ANTONIO MARTINEZ PALACIOS",
+    "JHON FREDY MORENO",
+    "JHON STIVEN UTIMA GRAJALES",
+    "JHON WILSON GIRALDO CARVAJAL",
+    "JOHN EDWAR GIL GOMEZ",
+    "JOHN EDWAR ZAPATA ACEVEDO",
+    "JOHN RAUL GRAJALES CANO",
+    "JOSE ALEXANDER CONSTAIN PERLAZA",
+    "JUAN ALEJANDRO FRANCO MARIN",
+    "JUAN DAVID QUINTERO GRAJALES",
     "JUAN DAVID RICO SANCHEZ",
-    "DUVIER IVAN GALVIS VASQUEZ",
-    "GERMAN DANIEL PATIÑO VELASQUEZ",
-    "JUAN DIEGO FRANCO VERGARA"
+    "JUAN ESTEBAN GALLEGO DIEZ",
+    "JUAN JOSE CONTRERAS HERNANDEZ",
+    "JUAN MANUEL DELGADO NARVAEZ",
+    "JULIAN DAVID RODRIGUEZ MONTOYA",
+    "LUIS CARLOS CADAVID RESTREPO",
+    "MANUEL ALEJANDRO RAMIREZ OVALLE",
+    "MARLON MOISES MURILLO RAMIREZ",
+    "MICHAEL STEVEN HENAO RODRIGUEZ",
+    "MILTON GILMER OSORIO CALLE",
+    "NELLY YURANNY SALDARRIAGA CAÑAS",
+    "OSCAR MAURICIO RESTREPO MORENO",
+    "PABLO ELIECER RAMIREZ VARGAS",
+    "QUEBIN ANDRES LOTERO ZAPATA",
+    "ROVINSON TORRES RIVERA",
+    "SAMUEL ANDRES ARIAS ARCILA",
+    "SANTIAGO HENAO MORALES",
+    "SEBASTIAN MONTES RENDON",
+    "YEISON DAVID RENDON SOTO",
+    "YESID PATIÑO LASSO",
+    "YHONY ALEXANDER LOPEZ LOPEZ",
+    "JUAN DIEGO FRANCO VERGARA",
+    "CRISTIAN GIRALDO",
+    "YERFREY FLORES"
 ];
 
 const LISTA_AUXILIARES_ZENU = [
@@ -603,6 +607,22 @@ async function checkAuth() {
         const cajaNameEl = document.getElementById("cajaUserName");
         if (cajaNameEl) cajaNameEl.textContent = userName;
 
+    } else if (role === 'gestion_humana') {
+        // PERFIL GESTIÓN HUMANA: gestiona vehículos, documentación y cambios de dueño
+        if (navFletes) navFletes.style.display = 'none';
+        if (navVehiculos) navVehiculos.style.display = 'flex';
+        if (navCrear) navCrear.style.display = 'none';
+        if (navStats) navStats.style.display = 'none';
+        if (headerAcciones) headerAcciones.style.display = 'table-cell';
+        if (headerAccionesFletes) headerAccionesFletes.style.display = 'none';
+        if (btnExportarExcel) btnExportarExcel.style.display = 'none';
+        if (btnExportarPDF) btnExportarPDF.style.display = 'none';
+
+        // Ir directo a la pestaña de Vehículos
+        document.querySelectorAll('.tab-content').forEach(s => s.classList.remove('visible'));
+        document.getElementById('operario-vehiculos')?.classList.add('visible');
+        document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'));
+        if (navVehiculos) navVehiculos.classList.add('active');
     } else {
         // PERFIL OPERARIO (GESTIONA FLETES SOLO CREACION)
         if (navFletes) navFletes.style.display = 'flex';
@@ -917,10 +937,16 @@ async function listarVehiculos() {
             <td>${v.arl_afiliacion || 'N/A'}</td>
             <td>${v.eps_afiliacion || 'N/A'}</td>
             <td>${formatFecha(v.examenes_medicos_vencimiento)}</td>
+            <td>${v.documentacion_completa === false
+                ? '<span style="background:rgba(239,68,68,0.15);color:#ef4444;border:1px solid rgba(239,68,68,0.3);padding:2px 8px;border-radius:12px;font-size:0.72rem;font-weight:700;">Sin Docs</span>'
+                : '<span style="background:rgba(34,197,94,0.15);color:#22c55e;border:1px solid rgba(34,197,94,0.3);padding:2px 8px;border-radius:12px;font-size:0.72rem;font-weight:700;">Docs OK</span>'}</td>
             <td>${statusBadge}</td>
             <td class="actions-cell">
-                <button class="btn-icon edit" onclick="abrirModalEditarVehiculo('${v.id}')" title="Editar Vehículo">
+                <button class="btn-icon edit" onclick="abrirModalEditarVehiculo('${v.id}')" title="Editar Vehículo y Documentación">
                     <i class="ri-edit-line"></i>
+                </button>
+                <button class="btn-icon" onclick="abrirModalTraspasoVehiculo('${v.id}')" title="Cambio de Dueño / Traspaso" style="background:rgba(245,158,11,0.12); border-color:rgba(245,158,11,0.35); color:#f59e0b; margin-left:2px;">
+                    <i class="ri-exchange-line"></i>
                 </button>
                 <button class="btn-icon ${estado === 'activo' ? 'delete' : 'edit'}" onclick="toggleEstadoVehiculo('${v.id}', '${estado}', '${v.placa}')" title="Cambiar Estado">
                     <i class="${estado === 'activo' ? 'ri-close-circle-line' : estado === 'temporal' ? 'ri-checkbox-circle-line' : 'ri-checkbox-circle-line'}"></i>
@@ -1075,11 +1101,121 @@ async function abrirModalEditarVehiculo(id) {
     document.getElementById("edit-vehiculo-arl_afiliacion").value = v.arl_afiliacion || "";
     document.getElementById("edit-vehiculo-eps_afiliacion").value = v.eps_afiliacion || "";
 
+    const chkDocs = document.getElementById("edit-vehiculo-documentacion_completa");
+    if (chkDocs) chkDocs.checked = v.documentacion_completa !== false;
+
+    const setDocLink = (elId, url) => {
+        const el = document.getElementById(elId);
+        if (!el) return;
+        el.innerHTML = url ? `<a href="${url}" target="_blank" style="color:#38bdf8;text-decoration:underline;">Ver archivo actual</a>` : '';
+    };
+    setDocLink('link-doc-soat', v.doc_url_soat);
+    setDocLink('link-doc-tecno', v.doc_url_tecnomecanica);
+    setDocLink('link-doc-licencia', v.doc_url_licencia_transito);
+    setDocLink('link-doc-contrato', v.doc_url_contrato);
+
+    ['edit-vehiculo-file-soat', 'edit-vehiculo-file-tecno', 'edit-vehiculo-file-licencia', 'edit-vehiculo-file-contrato'].forEach(fid => {
+        const fEl = document.getElementById(fid);
+        if (fEl) fEl.value = '';
+    });
+
     document.getElementById("modalEdicionVehiculo").classList.add("visible");
 }
 
 function ocultarModalVehiculo() {
     document.getElementById("modalEdicionVehiculo").classList.remove("visible");
+}
+
+let ID_VEHICULO_TRASPASO = null;
+
+async function abrirModalTraspasoVehiculo(id) {
+    const v = FLOTA_VEHICULOS.find(item => item.id === id);
+    if (!v) return;
+    ID_VEHICULO_TRASPASO = id;
+
+    document.getElementById('traspaso-placa-titulo').textContent = v.placa;
+    document.getElementById('traspaso-contratista').value = '';
+    document.getElementById('traspaso-doc-contratista').value = '';
+    document.getElementById('traspaso-titular').value = '';
+    document.getElementById('traspaso-conductor').value = v.conductor || '';
+    document.getElementById('traspaso-cedula-conductor').value = v.cedula_conductor || '';
+    document.getElementById('traspaso-telefono-conductor').value = v.telefono_conductor || '';
+    document.getElementById('traspaso-observaciones').value = '';
+    document.getElementById('traspaso-docs-completos').checked = false;
+
+    const histEl = document.getElementById('historialDuenosVehiculo');
+    if (histEl) histEl.innerHTML = '<span style="color:#94a3b8;">Cargando historial...</span>';
+
+    document.getElementById('modalTraspasoVehiculo').classList.add('visible');
+
+    const resHist = await SupabaseClient.vehiculos.obtenerHistorialDuenos(id);
+    if (histEl) {
+        if (!resHist.success || resHist.data.length === 0) {
+            histEl.innerHTML = `<span style="color:#64748b;">Sin traspasos previos. Dueño actual: <strong>${v.contratista || 'N/A'}</strong> (${v.doc_contratista || 'Sin cédula'})</span>`;
+        } else {
+            histEl.innerHTML = resHist.data.map(h => `
+                <div style="padding:6px 8px; border-bottom:1px solid rgba(255,255,255,0.06);">
+                    <span style="color:#94a3b8;">${new Date(h.fecha_traspaso).toLocaleDateString('es-CO')}</span> ·
+                    <strong>${h.dueno_anterior}</strong> (${h.doc_anterior}) →
+                    <strong style="color:#fbbf24;">${h.dueno_nuevo}</strong> (${h.doc_nuevo})
+                    ${h.observaciones ? `<div style="color:#64748b;font-size:0.75rem;">${h.observaciones}</div>` : ''}
+                </div>
+            `).join('');
+        }
+    }
+}
+
+function ocultarModalTraspaso() {
+    document.getElementById('modalTraspasoVehiculo')?.classList.remove('visible');
+}
+
+async function guardarTraspasoVehiculo() {
+    if (!ID_VEHICULO_TRASPASO) return;
+    const contratista = document.getElementById('traspaso-contratista')?.value?.trim() || '';
+    const doc_contratista = document.getElementById('traspaso-doc-contratista')?.value?.trim() || '';
+
+    if (!contratista || !doc_contratista) {
+        return Swal.fire({
+            icon: 'warning',
+            title: 'Datos del nuevo dueño requeridos',
+            text: 'Debes ingresar el nombre y la cédula/NIT del nuevo dueño.',
+            background: '#1e293b', color: '#fff'
+        });
+    }
+
+    const datosTraspaso = {
+        contratista,
+        doc_contratista,
+        titular_contrato: document.getElementById('traspaso-titular')?.value?.trim() || contratista,
+        conductor: document.getElementById('traspaso-conductor')?.value?.trim() || '',
+        cedula_conductor: document.getElementById('traspaso-cedula-conductor')?.value?.trim() || '',
+        telefono_conductor: document.getElementById('traspaso-telefono-conductor')?.value?.trim() || '',
+        observaciones: document.getElementById('traspaso-observaciones')?.value?.trim() || '',
+        documentacion_completa: document.getElementById('traspaso-docs-completos')?.checked || false
+    };
+
+    Swal.fire({ title: 'Registrando cambio de dueño...', allowOutsideClick: false, didOpen: () => Swal.showLoading(), background: '#1e293b', color: '#fff' });
+
+    const res = await SupabaseClient.vehiculos.registrarTraspaso(ID_VEHICULO_TRASPASO, datosTraspaso);
+    if (!res.success) {
+        return Swal.fire({ icon: 'error', title: 'Error', text: res.error || 'No se pudo registrar el traspaso.', background: '#1e293b', color: '#fff' });
+    }
+
+    const idx = FLOTA_VEHICULOS.findIndex(v => v.id === ID_VEHICULO_TRASPASO);
+    if (idx !== -1 && res.data) {
+        FLOTA_VEHICULOS[idx] = { ...FLOTA_VEHICULOS[idx], ...res.data };
+    }
+    await listarVehiculos();
+    ocultarModalTraspaso();
+
+    Swal.fire({
+        icon: 'success',
+        title: 'Cambio de dueño registrado',
+        text: datosTraspaso.documentacion_completa
+            ? 'Datos del nuevo dueño actualizados y documentación verificada.'
+            : 'Datos actualizados. El vehículo quedó bloqueado para fletes hasta que Gestión Humana cargue y apruebe la documentación del nuevo dueño.',
+        background: '#1e293b', color: '#fff'
+    });
 }
 
 async function guardarCambiosVehiculo() {
@@ -1108,11 +1244,32 @@ async function guardarCambiosVehiculo() {
         num_licencia_conduccion: document.getElementById("edit-vehiculo-num_licencia_conduccion").value.trim(),
         arl_afiliacion: document.getElementById("edit-vehiculo-arl_afiliacion").value.trim(),
         examenes_medicos_vencimiento: document.getElementById("edit-vehiculo-examenes_medicos_vencimiento").value || null,
-        eps_afiliacion: document.getElementById("edit-vehiculo-eps_afiliacion").value.trim()
+        eps_afiliacion: document.getElementById("edit-vehiculo-eps_afiliacion").value.trim(),
+        documentacion_completa: document.getElementById("edit-vehiculo-documentacion_completa")?.checked ?? true
     };
 
     if (!vData.placa || !vData.conductor) {
         return Swal.fire({ icon: 'warning', title: 'Atención', text: 'Placa y conductor son obligatorios', background: '#1e293b', color: '#fff' });
+    }
+
+    // Subir archivos adjuntos si fueron seleccionados
+    const archivos = [
+        { inputId: 'edit-vehiculo-file-soat', tipo: 'soat', col: 'doc_url_soat' },
+        { inputId: 'edit-vehiculo-file-tecno', tipo: 'tecnomecanica', col: 'doc_url_tecnomecanica' },
+        { inputId: 'edit-vehiculo-file-licencia', tipo: 'licencia_transito', col: 'doc_url_licencia_transito' },
+        { inputId: 'edit-vehiculo-file-contrato', tipo: 'contrato', col: 'doc_url_contrato' }
+    ];
+    for (const item of archivos) {
+        const fileInput = document.getElementById(item.inputId);
+        if (fileInput?.files?.length > 0) {
+            const up = await SupabaseClient.vehiculos.subirDocumento(vData.placa, item.tipo, fileInput.files[0]);
+            if (up.success) {
+                vData[item.col] = up.url;
+            }
+        }
+    }
+    if (vData.documentacion_completa) {
+        vData.fecha_actualizacion_docs = new Date().toISOString();
     }
 
     // Pre-check: ¿La placa ya existe en otro vehículo?
@@ -1349,6 +1506,9 @@ async function registrarVehiculoOperario() {
     const arl_afiliacion = getVal("op_arl_afiliacion");
     const examenes_medicos_vencimiento = getVal("op_examenes_medicos_vencimiento") || null;
     const eps_afiliacion = getVal("op_eps_afiliacion");
+    const docCheckbox = document.getElementById("op_documentacion_completa")?.checked || false;
+    const tieneCamposMinimos = !!(doc_contratista && licencia_transito && soat_vencimiento && tecnomecanica_vencimiento);
+    const documentacion_completa = docCheckbox || tieneCamposMinimos;
 
     if (!placa || !conductor) {
         return Swal.fire({ icon: 'warning', title: 'Faltan Datos', text: 'Ingrese Placa y Conductor', background: '#1a1a1a', color: '#fff' });
@@ -1385,6 +1545,8 @@ async function registrarVehiculoOperario() {
             arl_afiliacion,
             examenes_medicos_vencimiento,
             eps_afiliacion,
+            documentacion_completa,
+            fecha_actualizacion_docs: documentacion_completa ? new Date().toISOString() : null,
             created_by: userId
         });
 
@@ -1395,12 +1557,17 @@ async function registrarVehiculoOperario() {
 
             // Limpiar campos manualmente
             const inputs = document.querySelectorAll('#operario-vehiculos .input-group input');
-            inputs.forEach(i => i.value = "");
+            inputs.forEach(i => { if (i.type === 'checkbox') i.checked = false; else i.value = ""; });
 
             Swal.fire({
-                icon: 'success', title: 'Vehículo Registrado',
-                text: 'El vehículo ha sido guardado exitosamente.',
-                timer: 1500, showConfirmButton: false, background: '#1a1a1a', color: '#fff'
+                icon: documentacion_completa ? 'success' : 'warning',
+                title: 'Vehículo Registrado',
+                text: documentacion_completa
+                    ? 'El vehículo y su documentación fueron guardados exitosamente.'
+                    : 'Vehículo guardado SIN documentación completa. No se le podrán asignar fletes hasta completar su documentación.',
+                timer: documentacion_completa ? 1500 : 3500,
+                showConfirmButton: !documentacion_completa,
+                background: '#1a1a1a', color: '#fff'
             });
         } else {
             Swal.fire({
@@ -2633,6 +2800,17 @@ async function obtenerDatosFormulario(prefix = "") {
             icon: 'error',
             title: 'Vehículo Inactivo para TAT',
             text: `El vehículo ${placa} está inactivo en TAT y no puede registrar nuevos fletes.`,
+            background: '#1a1a1a',
+            color: '#fff'
+        });
+        return null;
+    }
+
+    if (vehiculo.documentacion_completa === false) {
+        Swal.fire({
+            icon: 'error',
+            title: 'Documentación Pendiente',
+            text: `La placa ${placa} no tiene la documentación completa en la plataforma (placa nueva o cambio de dueño). Gestión Humana debe actualizar los datos y cargar la documentación.`,
             background: '#1a1a1a',
             color: '#fff'
         });
@@ -4486,13 +4664,29 @@ async function cargarModuloPagos() {
     // Determinar quincena del rango seleccionado
     const _periodoQ = _calcPeriodoQuincena(desde);
 
-    const { data: dqRows } = await SupabaseClient.supabase
-        .from('descuentos_quincena')
-        .select('placa, seguridad, vales')
-        .eq('periodo', _periodoQ);
+    const [{ data: dqRows }, { data: vehiculosRows }] = await Promise.all([
+        SupabaseClient.supabase
+            .from('descuentos_quincena')
+            .select('placa, seguridad, vales')
+            .eq('periodo', _periodoQ),
+        SupabaseClient.supabase
+            .from('vehiculos')
+            .select('placa, contratista, doc_contratista')
+    ]);
 
     const dqMap = {}; // placa → { seguridad, vales }
     (dqRows || []).forEach(r => { dqMap[r.placa] = { seguridad: r.seguridad || 0, vales: r.vales || 0 }; });
+
+    const vehiculoMap = {}; // placa normalizada → { contratista, doc_contratista }
+    (vehiculosRows || []).forEach(v => {
+        const key = (v.placa || '').toUpperCase().replace(/[\s-]/g, '');
+        if (key) {
+            vehiculoMap[key] = {
+                contratista: (v.contratista || '').trim(),
+                doc_contratista: (v.doc_contratista || '').trim()
+            };
+        }
+    });
 
     // ── Calcular resumen ─────────────────────────────────────────────
     const pagados    = fletes.filter(f => f.estado_pago === 'PAGADO');
@@ -4641,6 +4835,328 @@ async function cargarModuloPagos() {
     if (hint) hint.style.display = pendientes.length > 0 ? 'flex' : 'none';
 
     document.getElementById('chk-todos-pagos').checked = false;
+
+    // Construir y renderizar informe consolidado por Placa y Cédula del Contratista
+    _construirInformeQuincena(fletes, dqMap, vehiculoMap, desde, hasta, _periodoQ);
+}
+
+let ULTIMO_INFORME_QUINCENA = null;
+
+function _construirInformeQuincena(fletes, dqMap, vehiculoMap, desde, hasta, periodoQ) {
+    const TASA_RETENCION = 0.02;
+    const porPlacaMap = {};
+
+    fletes.forEach(f => {
+        const placaKey = (f.placa || '').toUpperCase().replace(/[\s-]/g, '');
+        const infoVeh = vehiculoMap[placaKey] || {};
+        const docContratista = infoVeh.doc_contratista || 'SIN CÉDULA';
+        const nombreContratista = infoVeh.contratista || f.contratista || 'Sin contratista';
+
+        if (!porPlacaMap[placaKey]) {
+            const dq = dqMap[f.placa] || dqMap[placaKey] || { seguridad: 0, vales: 0 };
+            porPlacaMap[placaKey] = {
+                placa: f.placa,
+                doc_contratista: docContratista,
+                contratista: nombreContratista,
+                cantidad: 0,
+                bruto: 0,
+                retencion: 0,
+                seguridad: Number(dq.seguridad || 0),
+                vales: Number(dq.vales || 0),
+                pagados: 0,
+                pendientes: 0
+            };
+        }
+
+        const item = porPlacaMap[placaKey];
+        const precio = Number(f.precio || 0);
+        const esPagado = f.estado_pago === 'PAGADO';
+        const ret = esPagado ? Number(f.desc_retencion || 0) : Math.round(precio * TASA_RETENCION);
+
+        item.cantidad += 1;
+        item.bruto += precio;
+        item.retencion += ret;
+        if (esPagado) item.pagados += 1;
+        else item.pendientes += 1;
+    });
+
+    const porPlaca = Object.values(porPlacaMap).map(p => ({
+        ...p,
+        neto: p.bruto - p.retencion - p.seguridad - p.vales,
+        estado: p.pendientes === 0 ? 'PAGADO' : (p.pagados === 0 ? 'PENDIENTE' : 'MIXTO')
+    })).sort((a, b) => a.placa.localeCompare(b.placa));
+
+    // Consolidar por Cédula del Contratista (una cédula puede tener varias placas)
+    const porCedulaMap = {};
+    porPlaca.forEach(p => {
+        const cedKey = p.doc_contratista || 'SIN CÉDULA';
+        if (!porCedulaMap[cedKey]) {
+            porCedulaMap[cedKey] = {
+                doc_contratista: cedKey,
+                contratista: p.contratista,
+                placas: [],
+                cantidad: 0,
+                bruto: 0,
+                retencion: 0,
+                seguridad: 0,
+                vales: 0,
+                neto: 0
+            };
+        }
+        const c = porCedulaMap[cedKey];
+        c.placas.push(p.placa);
+        c.cantidad += p.cantidad;
+        c.bruto += p.bruto;
+        c.retencion += p.retencion;
+        c.seguridad += p.seguridad;
+        c.vales += p.vales;
+        c.neto += p.neto;
+    });
+
+    const porCedula = Object.values(porCedulaMap).sort((a, b) => b.neto - a.neto);
+
+    ULTIMO_INFORME_QUINCENA = { porCedula, porPlaca, fletes, vehiculoMap, desde, hasta, periodoQ };
+
+    const lblPeriodo = document.getElementById('informe-quincena-periodo');
+    if (lblPeriodo) lblPeriodo.textContent = `Período: ${desde} al ${hasta} (${periodoQ})`;
+
+    const tbodyCed = document.getElementById('tablaInformeCedula');
+    if (tbodyCed) {
+        if (porCedula.length === 0) {
+            tbodyCed.innerHTML = '<tr><td colspan="9" style="text-align:center;color:var(--text-muted);">Sin datos</td></tr>';
+        } else {
+            let totBruto = 0, totRet = 0, totSeg = 0, totVal = 0, totNeto = 0, totFletes = 0;
+            const rowsHtml = porCedula.map(c => {
+                totFletes += c.cantidad;
+                totBruto += c.bruto;
+                totRet += c.retencion;
+                totSeg += c.seguridad;
+                totVal += c.vales;
+                totNeto += c.neto;
+                return `
+                    <tr>
+                        <td><strong>${c.doc_contratista}</strong></td>
+                        <td>${c.contratista}</td>
+                        <td><span style="font-size:0.78rem; color:#94a3b8;">${c.placas.join(', ')}</span></td>
+                        <td style="text-align:center;">${c.cantidad}</td>
+                        <td>${moneyFormatter.format(c.bruto)}</td>
+                        <td style="color:#fbbf24;">${moneyFormatter.format(c.retencion)}</td>
+                        <td style="color:#c4b5fd;">${moneyFormatter.format(c.seguridad)}</td>
+                        <td style="color:#f9a8d4;">${moneyFormatter.format(c.vales)}</td>
+                        <td style="font-weight:700; color:${c.neto < 0 ? '#ef4444' : '#86efac'};">${moneyFormatter.format(c.neto)}</td>
+                    </tr>
+                `;
+            }).join('');
+            const totalRow = `
+                <tr style="background:rgba(56,189,248,0.08); font-weight:700; border-top:2px solid rgba(56,189,248,0.3);">
+                    <td colspan="3">TOTAL GENERAL (${porCedula.length} cédula${porCedula.length !== 1 ? 's' : ''})</td>
+                    <td style="text-align:center;">${totFletes}</td>
+                    <td>${moneyFormatter.format(totBruto)}</td>
+                    <td style="color:#fbbf24;">${moneyFormatter.format(totRet)}</td>
+                    <td style="color:#c4b5fd;">${moneyFormatter.format(totSeg)}</td>
+                    <td style="color:#f9a8d4;">${moneyFormatter.format(totVal)}</td>
+                    <td style="color:#86efac;">${moneyFormatter.format(totNeto)}</td>
+                </tr>
+            `;
+            tbodyCed.innerHTML = rowsHtml + totalRow;
+        }
+    }
+
+    const tbodyPlaca = document.getElementById('tablaInformePlacaCedula');
+    if (tbodyPlaca) {
+        if (porPlaca.length === 0) {
+            tbodyPlaca.innerHTML = '<tr><td colspan="10" style="text-align:center;color:var(--text-muted);">Sin datos</td></tr>';
+        } else {
+            tbodyPlaca.innerHTML = porPlaca.map(p => {
+                const badgeColor = p.estado === 'PAGADO'
+                    ? 'background:rgba(34,197,94,0.15);color:#22c55e;border:1px solid rgba(34,197,94,0.3);'
+                    : (p.estado === 'MIXTO'
+                        ? 'background:rgba(245,158,11,0.15);color:#f59e0b;border:1px solid rgba(245,158,11,0.3);'
+                        : 'background:rgba(239,68,68,0.15);color:#ef4444;border:1px solid rgba(239,68,68,0.3);');
+                return `
+                    <tr>
+                        <td><span class="badge-plate">${p.placa}</span></td>
+                        <td><strong>${p.doc_contratista}</strong></td>
+                        <td>${p.contratista}</td>
+                        <td style="text-align:center;">${p.cantidad}</td>
+                        <td>${moneyFormatter.format(p.bruto)}</td>
+                        <td style="color:#fbbf24;">${moneyFormatter.format(p.retencion)}</td>
+                        <td style="color:#c4b5fd;">${moneyFormatter.format(p.seguridad)}</td>
+                        <td style="color:#f9a8d4;">${moneyFormatter.format(p.vales)}</td>
+                        <td style="font-weight:700; color:${p.neto < 0 ? '#ef4444' : '#86efac'};">${moneyFormatter.format(p.neto)}</td>
+                        <td><span style="padding:2px 8px;border-radius:12px;font-size:0.72rem;font-weight:700;${badgeColor}">${p.estado}</span></td>
+                    </tr>
+                `;
+            }).join('');
+        }
+    }
+}
+
+function toggleInformeQuincena() {
+    const panel = document.getElementById('pagos-informe-quincena');
+    if (!panel) return;
+    const visible = panel.style.display !== 'none';
+    panel.style.display = visible ? 'none' : 'block';
+}
+
+function exportarInformeQuincenaExcel() {
+    if (!ULTIMO_INFORME_QUINCENA || ULTIMO_INFORME_QUINCENA.porPlaca.length === 0) {
+        return Swal.fire({ icon: 'info', title: 'Sin datos', text: 'Primero consulta una quincena con fletes.', background: '#1e293b', color: '#fff' });
+    }
+    if (typeof XLSX === 'undefined') {
+        return Swal.fire({ icon: 'error', title: 'Error', text: 'Librería Excel no disponible.', background: '#1e293b', color: '#fff' });
+    }
+
+    const { porCedula, porPlaca, fletes, vehiculoMap = {}, desde, hasta, periodoQ } = ULTIMO_INFORME_QUINCENA;
+    const empresa = (typeof CURRENT_RAZON_SOCIAL !== 'undefined' && CURRENT_RAZON_SOCIAL) ? CURRENT_RAZON_SOCIAL : 'FletesApp';
+    const generado = new Date().toLocaleString('es-CO');
+    const fmtMoneda = '$ #,##0';
+
+    const aplicarFormato = (ws, colWidths, moneyCols, startRowIdx) => {
+        ws['!cols'] = colWidths.map(w => ({ wch: w }));
+        const range = XLSX.utils.decode_range(ws['!ref']);
+        for (let R = startRowIdx; R <= range.e.r; R++) {
+            moneyCols.forEach(C => {
+                const ref = XLSX.utils.encode_cell({ r: R, c: C });
+                if (ws[ref] && typeof ws[ref].v === 'number') {
+                    ws[ref].z = fmtMoneda;
+                }
+            });
+        }
+    };
+
+    // ── HOJA 1: PAGO CONSOLIDADO POR CÉDULA DEL CONTRATISTA ──
+    const aoaCedula = [
+        [`INFORME DE PAGOS QUINCENAL — CONSOLIDADO POR CÉDULA (${empresa})`],
+        [`Período: ${desde} al ${hasta} (${periodoQ || 'Quincena'})   |   Generado: ${generado}`],
+        [],
+        ['Cédula / NIT', 'Contratista / Dueño', 'Placas Asociadas', 'Cant. Fletes', 'Total Bruto', 'Retención (2%)', 'Seguridad', 'Vales', 'Total Neto a Pagar']
+    ];
+
+    let cFletes = 0, cBruto = 0, cRet = 0, cSeg = 0, cVal = 0, cNeto = 0;
+    porCedula.forEach(c => {
+        cFletes += c.cantidad;
+        cBruto  += c.bruto;
+        cRet    += c.retencion;
+        cSeg    += c.seguridad;
+        cVal    += c.vales;
+        cNeto   += c.neto;
+        aoaCedula.push([
+            c.doc_contratista,
+            c.contratista,
+            c.placas.join(', '),
+            c.cantidad,
+            c.bruto,
+            c.retencion,
+            c.seguridad,
+            c.vales,
+            c.neto
+        ]);
+    });
+    aoaCedula.push([
+        `TOTAL GENERAL (${porCedula.length} cédulas)`, '', '',
+        cFletes, cBruto, cRet, cSeg, cVal, cNeto
+    ]);
+
+    const ws1 = XLSX.utils.aoa_to_sheet(aoaCedula);
+    ws1['!merges'] = [
+        { s: { r: 0, c: 0 }, e: { r: 0, c: 8 } },
+        { s: { r: 1, c: 0 }, e: { r: 1, c: 8 } }
+    ];
+    aplicarFormato(ws1, [18, 32, 26, 13, 18, 16, 16, 16, 20], [4, 5, 6, 7, 8], 4);
+
+    // ── HOJA 2: PAGO POR PLACA Y CÉDULA DEL CONTRATISTA ──
+    const aoaPlaca = [
+        [`INFORME DE PAGOS QUINCENAL — DETALLE POR PLACA Y CÉDULA (${empresa})`],
+        [`Período: ${desde} al ${hasta} (${periodoQ || 'Quincena'})   |   Generado: ${generado}`],
+        [],
+        ['Placa', 'Cédula Contratista', 'Contratista / Dueño', 'Cant. Fletes', 'Total Bruto', 'Retención (2%)', 'Seguridad', 'Vales', 'Neto a Pagar', 'Estado']
+    ];
+
+    let pFletes = 0, pBruto = 0, pRet = 0, pSeg = 0, pVal = 0, pNeto = 0;
+    porPlaca.forEach(p => {
+        pFletes += p.cantidad;
+        pBruto  += p.bruto;
+        pRet    += p.retencion;
+        pSeg    += p.seguridad;
+        pVal    += p.vales;
+        pNeto   += p.neto;
+        aoaPlaca.push([
+            p.placa,
+            p.doc_contratista,
+            p.contratista,
+            p.cantidad,
+            p.bruto,
+            p.retencion,
+            p.seguridad,
+            p.vales,
+            p.neto,
+            p.estado
+        ]);
+    });
+    aoaPlaca.push([
+        `TOTAL GENERAL (${porPlaca.length} placas)`, '', '',
+        pFletes, pBruto, pRet, pSeg, pVal, pNeto, ''
+    ]);
+
+    const ws2 = XLSX.utils.aoa_to_sheet(aoaPlaca);
+    ws2['!merges'] = [
+        { s: { r: 0, c: 0 }, e: { r: 0, c: 9 } },
+        { s: { r: 1, c: 0 }, e: { r: 1, c: 9 } }
+    ];
+    aplicarFormato(ws2, [12, 20, 32, 13, 18, 16, 16, 16, 20, 14], [4, 5, 6, 7, 8], 4);
+
+    // ── HOJA 3: DETALLE FLETE A FLETE ──
+    const aoaFletes = [
+        [`DETALLE DE FLETES DE LA QUINCENA (${empresa})`],
+        [`Período: ${desde} al ${hasta} (${periodoQ || 'Quincena'})   |   Total fletes: ${fletes.length}`],
+        [],
+        ['Fecha', 'Placa', 'Cédula Contratista', 'Contratista / Dueño', 'Conductor', 'Proveedor', 'Población', 'Valor Flete', 'Retención (2%)', 'Estado Pago', 'Fecha Pago', 'Pagado Por']
+    ];
+
+    let fBruto = 0, fRet = 0;
+    fletes.forEach(f => {
+        const key = (f.placa || '').toUpperCase().replace(/[\s-]/g, '');
+        const infoV = vehiculoMap[key] || {};
+        const precio = Number(f.precio || 0);
+        const esPagado = f.estado_pago === 'PAGADO';
+        const ret = esPagado ? Number(f.desc_retencion || 0) : Math.round(precio * 0.02);
+        fBruto += precio;
+        fRet   += ret;
+
+        aoaFletes.push([
+            f.fecha || '',
+            f.placa || '',
+            infoV.doc_contratista || 'SIN CÉDULA',
+            infoV.contratista || f.contratista || '',
+            f.contratista || '',
+            f.proveedor || '',
+            f.poblacion || '',
+            precio,
+            ret,
+            f.estado_pago || 'PENDIENTE',
+            f.fecha_pago || '',
+            f.pagado_por || ''
+        ]);
+    });
+    aoaFletes.push([
+        `TOTAL (${fletes.length} fletes)`, '', '', '', '', '', '',
+        fBruto, fRet, '', '', ''
+    ]);
+
+    const ws3 = XLSX.utils.aoa_to_sheet(aoaFletes);
+    ws3['!merges'] = [
+        { s: { r: 0, c: 0 }, e: { r: 0, c: 11 } },
+        { s: { r: 1, c: 0 }, e: { r: 1, c: 11 } }
+    ];
+    aplicarFormato(ws3, [12, 11, 20, 28, 26, 15, 22, 16, 16, 14, 13, 18], [7, 8], 4);
+
+    const wb = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb, ws1, 'Pago por Cedula');
+    XLSX.utils.book_append_sheet(wb, ws2, 'Pago por Placa y Cedula');
+    XLSX.utils.book_append_sheet(wb, ws3, 'Detalle Fletes');
+
+    XLSX.writeFile(wb, `Informe_Pagos_Quincena_${periodoQ || desde}_${hasta}.xlsx`);
 }
 
 // Calcular periodo quincena a partir de una fecha 'YYYY-MM-DD'

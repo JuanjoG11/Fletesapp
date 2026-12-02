@@ -1114,6 +1114,21 @@ async function aprobarProgramacion(programacionId) {
         if (!prog) throw new Error('Programación no encontrada');
         if (prog.estado !== 'PENDIENTE') throw new Error(`La programación ya está ${prog.estado}`);
 
+        // 1b. Validar que el vehículo exista y tenga documentación completa en la plataforma
+        const { data: vehCheck } = await _supabase
+            .from('vehiculos')
+            .select('id, placa, documentacion_completa, estado_vehiculo, activo')
+            .eq('placa', (prog.placa || '').toUpperCase().replace(/[\s-]/g, ''))
+            .eq('razon_social', rs)
+            .maybeSingle();
+
+        if (!vehCheck) {
+            throw new Error(`El vehículo ${prog.placa} no está registrado en ${rs}.`);
+        }
+        if (vehCheck.documentacion_completa === false) {
+            throw new Error(`El vehículo ${prog.placa} es nuevo o cambió de dueño y no tiene la documentación completa en la plataforma. Gestión Humana debe actualizar sus datos y documentación.`);
+        }
+
         // 2. Crear el flete en la tabla fletes
         const fletePayload = {
             placa:                      prog.placa,
@@ -1333,5 +1348,113 @@ async function eliminarProgramacion(programacionId) {
 // Agregar al objeto global
 SupabaseClientAPI.programaciones.actualizar = actualizarProgramacion;
 SupabaseClientAPI.programaciones.eliminar   = eliminarProgramacion;
+
+// ==========================================================
+// 📄 DOCUMENTACIÓN Y TRASPASO DE DUEÑOS DE VEHÍCULOS
+// ==========================================================
+SupabaseClientAPI.vehiculos.validarDocumentacion = function (vehiculo) {
+    if (!vehiculo) {
+        return { ok: false, motivo: 'El vehículo no está registrado en la plataforma.' };
+    }
+    if (vehiculo.documentacion_completa === false) {
+        return {
+            ok: false,
+            motivo: `La placa ${vehiculo.placa} no tiene la documentación completa en la plataforma (placa nueva o cambio de dueño). Gestión Humana debe actualizar los datos y cargar la documentación.`
+        };
+    }
+    return { ok: true, motivo: '' };
+};
+
+SupabaseClientAPI.vehiculos.subirDocumento = async function (placa, tipoDoc, file) {
+    try {
+        const cleanPlaca = (placa || '').toUpperCase().replace(/[\s-]/g, '');
+        const ext = (file.name.split('.').pop() || 'pdf').toLowerCase();
+        const path = `${cleanPlaca}/${tipoDoc}_${Date.now()}.${ext}`;
+        const { error: upErr } = await _supabase.storage
+            .from('vehiculos-docs')
+            .upload(path, file, { upsert: true });
+        if (upErr) throw upErr;
+
+        const { data: pubData } = _supabase.storage
+            .from('vehiculos-docs')
+            .getPublicUrl(path);
+        return { success: true, url: pubData?.publicUrl || path };
+    } catch (error) {
+        console.error('Error al subir documento de vehículo:', error);
+        return { success: false, error: error.message };
+    }
+};
+
+SupabaseClientAPI.vehiculos.registrarTraspaso = async function (vehiculoId, datosTraspaso) {
+    try {
+        const { data: sessionData } = await _supabase.auth.getSession();
+        const userName = await _getNombreUsuario() || 'Gestión Humana';
+
+        const { data: actual, error: eGet } = await _supabase
+            .from('vehiculos')
+            .select('*')
+            .eq('id', vehiculoId)
+            .single();
+        if (eGet) throw eGet;
+
+        // 1. Guardar historial del dueño anterior -> nuevo dueño
+        const { error: eHist } = await _supabase
+            .from('vehiculos_historial_duenos')
+            .insert([{
+                vehiculo_id:     vehiculoId,
+                placa:           actual.placa,
+                dueno_anterior:  actual.contratista || actual.titular_contrato || 'Sin registro',
+                doc_anterior:    actual.doc_contratista || 'Sin registro',
+                dueno_nuevo:     datosTraspaso.contratista,
+                doc_nuevo:       datosTraspaso.doc_contratista,
+                conductor_nuevo: datosTraspaso.conductor || actual.conductor,
+                observaciones:   datosTraspaso.observaciones || 'Venta / Cambio de dueño',
+                registrado_por:  userName
+            }]);
+        if (eHist) throw eHist;
+
+        // 2. Actualizar vehículo con nuevos datos y estado documental
+        const updatePayload = {
+            contratista:                      datosTraspaso.contratista,
+            doc_contratista:                  datosTraspaso.doc_contratista,
+            titular_contrato:                 datosTraspaso.titular_contrato || datosTraspaso.contratista,
+            conductor:                        datosTraspaso.conductor || actual.conductor,
+            cedula_conductor:                 datosTraspaso.cedula_conductor || actual.cedula_conductor,
+            telefono_conductor:               datosTraspaso.telefono_conductor || actual.telefono_conductor,
+            documentacion_completa:           !!datosTraspaso.documentacion_completa,
+            fecha_actualizacion_docs:         datosTraspaso.documentacion_completa ? new Date().toISOString() : null,
+            docs_actualizado_por:             datosTraspaso.documentacion_completa ? userName : null
+        };
+
+        const { data: updated, error: eUpd } = await _supabase
+            .from('vehiculos')
+            .update(updatePayload)
+            .eq('id', vehiculoId)
+            .select()
+            .single();
+        if (eUpd) throw eUpd;
+
+        return { success: true, data: updated };
+    } catch (error) {
+        console.error('Error al registrar traspaso de vehículo:', error);
+        return { success: false, error: error.message };
+    }
+};
+
+SupabaseClientAPI.vehiculos.obtenerHistorialDuenos = async function (vehiculoId) {
+    try {
+        const { data, error } = await _supabase
+            .from('vehiculos_historial_duenos')
+            .select('*')
+            .eq('vehiculo_id', vehiculoId)
+            .order('fecha_traspaso', { ascending: false });
+        if (error) throw error;
+        return { success: true, data: data || [] };
+    } catch (error) {
+        console.error('Error al obtener historial de dueños:', error);
+        return { success: false, data: [], error: error.message };
+    }
+};
+
 window.supabaseClient = SupabaseClientAPI;
 window.SupabaseClient = SupabaseClientAPI;

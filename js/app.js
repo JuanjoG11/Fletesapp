@@ -4106,7 +4106,7 @@ async function generarPDF() {
             contratista: f.vehiculo?.conductor || f.contratista || 'N/A'
         };
         const prov = flatFlete.proveedor || 'SIN PROVEEDOR';
-        if (prov === 'FAMILIA') {
+        if (prov === 'FAMILIA' || prov === 'POSTOBON') {
             return { ...flatFlete, _provAgrupado: 'FAMILIA' };
         }
         if (['ALPINA', 'FLEISCHMANN', 'ALPINA-FLEISCHMANN'].includes(prov)) {

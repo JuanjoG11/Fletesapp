@@ -4664,21 +4664,27 @@ async function cargarModuloPagos() {
     // Determinar quincena del rango seleccionado
     const _periodoQ = _calcPeriodoQuincena(desde);
 
-    const [{ data: dqRows }, { data: vehiculosRows }] = await Promise.all([
+    // Cargar vehículos y descuentos en paralelo.
+    // Siempre consultamos vehículos frescos desde Supabase (con filtro correcto
+    // de empresa via _getRazonSocialUsuario) para garantizar que doc_contratista
+    // esté disponible independientemente de si FLOTA_VEHICULOS ya fue cargado.
+    const [resVehiculos, { data: dqRows }] = await Promise.all([
+        SupabaseClient.vehiculos.getAll(),
         SupabaseClient.supabase
             .from('descuentos_quincena')
             .select('placa, seguridad, vales')
-            .eq('periodo', _periodoQ),
-        SupabaseClient.supabase
-            .from('vehiculos')
-            .select('placa, contratista, doc_contratista')
+            .eq('periodo', _periodoQ)
     ]);
+
+    const vehiculosSource = resVehiculos.success ? resVehiculos.data : [];
+    // Aprovechar la carga para actualizar la caché en memoria
+    if (vehiculosSource.length > 0) FLOTA_VEHICULOS = vehiculosSource;
 
     const dqMap = {}; // placa → { seguridad, vales }
     (dqRows || []).forEach(r => { dqMap[r.placa] = { seguridad: r.seguridad || 0, vales: r.vales || 0 }; });
 
     const vehiculoMap = {}; // placa normalizada → { contratista, doc_contratista }
-    (vehiculosRows || []).forEach(v => {
+    vehiculosSource.forEach(v => {
         const key = (v.placa || '').toUpperCase().replace(/[\s-]/g, '');
         if (key) {
             vehiculoMap[key] = {
@@ -4849,8 +4855,8 @@ function _construirInformeQuincena(fletes, dqMap, vehiculoMap, desde, hasta, per
     fletes.forEach(f => {
         const placaKey = (f.placa || '').toUpperCase().replace(/[\s-]/g, '');
         const infoVeh = vehiculoMap[placaKey] || {};
-        const docContratista = infoVeh.doc_contratista || 'SIN CÉDULA';
-        const nombreContratista = infoVeh.contratista || f.contratista || 'Sin contratista';
+        const nombreContratista = (infoVeh.contratista || f.contratista || 'Sin contratista').trim();
+        const docContratista = (infoVeh.doc_contratista || '').trim() || `SIN CÉDULA — ${nombreContratista}`;
 
         if (!porPlacaMap[placaKey]) {
             const dq = dqMap[f.placa] || dqMap[placaKey] || { seguridad: 0, vales: 0 };
@@ -4935,7 +4941,9 @@ function _construirInformeQuincena(fletes, dqMap, vehiculoMap, desde, hasta, per
                 totNeto += c.neto;
                 return `
                     <tr>
-                        <td><strong>${c.doc_contratista}</strong></td>
+                        <td><strong>${c.doc_contratista.startsWith('SIN CÉDULA')
+                            ? `<span style="color:#f59e0b;font-size:0.8rem;">⚠ Sin cédula</span>`
+                            : c.doc_contratista}</strong></td>
                         <td>${c.contratista}</td>
                         <td><span style="font-size:0.78rem; color:#94a3b8;">${c.placas.join(', ')}</span></td>
                         <td style="text-align:center;">${c.cantidad}</td>
@@ -4976,7 +4984,9 @@ function _construirInformeQuincena(fletes, dqMap, vehiculoMap, desde, hasta, per
                 return `
                     <tr>
                         <td><span class="badge-plate">${p.placa}</span></td>
-                        <td><strong>${p.doc_contratista}</strong></td>
+                        <td><strong>${p.doc_contratista.startsWith('SIN CÉDULA')
+                            ? `<span style="color:#f59e0b;font-size:0.8rem;">⚠ Sin cédula</span>`
+                            : p.doc_contratista}</strong></td>
                         <td>${p.contratista}</td>
                         <td style="text-align:center;">${p.cantidad}</td>
                         <td>${moneyFormatter.format(p.bruto)}</td>
@@ -5041,8 +5051,9 @@ function exportarInformeQuincenaExcel() {
         cSeg    += c.seguridad;
         cVal    += c.vales;
         cNeto   += c.neto;
+        const docCed = c.doc_contratista.startsWith('SIN CÉDULA') ? 'SIN CÉDULA' : c.doc_contratista;
         aoaCedula.push([
-            c.doc_contratista,
+            docCed,
             c.contratista,
             c.placas.join(', '),
             c.cantidad,
@@ -5081,9 +5092,10 @@ function exportarInformeQuincenaExcel() {
         pSeg    += p.seguridad;
         pVal    += p.vales;
         pNeto   += p.neto;
+        const docPlaca = p.doc_contratista.startsWith('SIN CÉDULA') ? 'SIN CÉDULA' : p.doc_contratista;
         aoaPlaca.push([
             p.placa,
-            p.doc_contratista,
+            docPlaca,
             p.contratista,
             p.cantidad,
             p.bruto,

@@ -1,0 +1,603 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Reporte Postobón – Noviembre 2026</title>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.8.2/jspdf.plugin.autotable.min.js"></script>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: 'Segoe UI', system-ui, sans-serif;
+      background: #0f172a;
+      color: #f1f5f9;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 40px 20px;
+    }
+
+    .card {
+      background: #1e293b;
+      border: 1px solid rgba(255,255,255,0.08);
+      border-radius: 20px;
+      padding: 48px 56px;
+      width: 100%;
+      max-width: 560px;
+      box-shadow: 0 25px 60px rgba(0,0,0,0.5);
+    }
+
+    .logo-row {
+      display: flex;
+      align-items: center;
+      gap: 16px;
+      margin-bottom: 36px;
+    }
+
+    .logo-row img {
+      width: 56px;
+      height: 56px;
+      object-fit: contain;
+      border-radius: 10px;
+      background: #fff;
+      padding: 4px;
+    }
+
+    .logo-row .titles h1 {
+      font-size: 1.1rem;
+      font-weight: 700;
+      color: #f8fafc;
+      line-height: 1.2;
+    }
+
+    .logo-row .titles p {
+      font-size: 0.78rem;
+      color: #64748b;
+      margin-top: 2px;
+    }
+
+    .badge {
+      display: inline-block;
+      background: rgba(249,115,22,0.15);
+      color: #fb923c;
+      border: 1px solid rgba(249,115,22,0.3);
+      border-radius: 20px;
+      font-size: 0.72rem;
+      font-weight: 700;
+      padding: 3px 12px;
+      letter-spacing: 0.05em;
+      margin-bottom: 28px;
+    }
+
+    label {
+      display: block;
+      font-size: 0.78rem;
+      font-weight: 600;
+      color: #94a3b8;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      margin-bottom: 8px;
+    }
+
+    .field-group {
+      margin-bottom: 20px;
+    }
+
+    select, input[type="number"] {
+      width: 100%;
+      padding: 11px 16px;
+      background: #0f172a;
+      border: 1px solid rgba(255,255,255,0.1);
+      border-radius: 10px;
+      color: #f1f5f9;
+      font-size: 0.9rem;
+      outline: none;
+      transition: border-color 0.2s;
+      appearance: none;
+      -webkit-appearance: none;
+    }
+
+    select:focus, input[type="number"]:focus {
+      border-color: #f97316;
+    }
+
+    select option { background: #1e293b; }
+
+    .row-2 {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 14px;
+    }
+
+    .btn {
+      width: 100%;
+      padding: 14px;
+      background: linear-gradient(135deg, #f97316, #ea580c);
+      border: none;
+      border-radius: 12px;
+      color: #fff;
+      font-size: 1rem;
+      font-weight: 700;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      margin-top: 10px;
+      transition: opacity 0.2s, transform 0.1s;
+      letter-spacing: 0.02em;
+    }
+
+    .btn:hover { opacity: 0.9; transform: translateY(-1px); }
+    .btn:active { transform: translateY(0); }
+    .btn:disabled { opacity: 0.5; cursor: not-allowed; transform: none; }
+
+    .btn svg { width: 20px; height: 20px; fill: white; }
+
+    #status {
+      margin-top: 20px;
+      font-size: 0.82rem;
+      text-align: center;
+      min-height: 20px;
+      color: #64748b;
+    }
+
+    #status.ok  { color: #34d399; }
+    #status.err { color: #f87171; }
+    #status.loading { color: #fb923c; }
+
+    .divider {
+      border: none;
+      border-top: 1px solid rgba(255,255,255,0.07);
+      margin: 28px 0;
+    }
+
+    .preview-section {
+      margin-top: 24px;
+    }
+
+    .preview-title {
+      font-size: 0.75rem;
+      font-weight: 700;
+      color: #64748b;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      margin-bottom: 14px;
+    }
+
+    .stat-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr 1fr;
+      gap: 10px;
+    }
+
+    .stat-box {
+      background: #0f172a;
+      border: 1px solid rgba(255,255,255,0.07);
+      border-radius: 12px;
+      padding: 14px 10px;
+      text-align: center;
+    }
+
+    .stat-box .val {
+      font-size: 1.3rem;
+      font-weight: 800;
+      color: #fb923c;
+      line-height: 1;
+    }
+
+    .stat-box .lbl {
+      font-size: 0.65rem;
+      color: #64748b;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      margin-top: 5px;
+    }
+  </style>
+</head>
+<body>
+
+<div class="card">
+  <div class="logo-row">
+    <img src="assets/img/logo_tat.jpg" alt="TAT" onerror="this.style.display='none'"/>
+    <div class="titles">
+      <h1>Distribuciones del Eje Cafetero SA</h1>
+      <p>NIT 901568117-1 · TAT</p>
+    </div>
+  </div>
+
+  <div class="badge">🧃 POSTOBÓN</div>
+
+  <div class="field-group">
+    <label>Mes</label>
+    <select id="sel-mes">
+      <option value="2026-11" selected>Noviembre 2026</option>
+      <option value="2026-10">Octubre 2026</option>
+      <option value="2026-12">Diciembre 2026</option>
+      <option value="2026-09">Septiembre 2026</option>
+    </select>
+  </div>
+
+  <div class="row-2">
+    <div class="field-group">
+      <label>Agrupar por</label>
+      <select id="sel-agrupacion">
+        <option value="semana">Semana</option>
+        <option value="dia">Día</option>
+        <option value="todo">Todo junto</option>
+      </select>
+    </div>
+    <div class="field-group">
+      <label>Orientación</label>
+      <select id="sel-orientacion">
+        <option value="landscape">Horizontal (A4)</option>
+        <option value="portrait">Vertical (A4)</option>
+      </select>
+    </div>
+  </div>
+
+  <button class="btn" id="btnGenerar" onclick="generarReporte()">
+    <svg viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8l-6-6zm-1 1.5L18.5 9H13V3.5zM6 20V4h5v7h7v9H6z"/></svg>
+    Generar PDF
+  </button>
+
+  <div id="status"></div>
+
+  <div id="preview-section" class="preview-section" style="display:none;">
+    <hr class="divider"/>
+    <div class="preview-title">📊 Resumen del mes</div>
+    <div class="stat-grid">
+      <div class="stat-box">
+        <div class="val" id="stat-fletes">—</div>
+        <div class="lbl">Fletes</div>
+      </div>
+      <div class="stat-box">
+        <div class="val" id="stat-pedidos">—</div>
+        <div class="lbl">Pedidos</div>
+      </div>
+      <div class="stat-box">
+        <div class="val" id="stat-total">—</div>
+        <div class="lbl">Total pagado</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+// ─── Supabase ────────────────────────────────────────────
+const SUPABASE_URL = 'https://culezzzujkwjpdlalfzi.supabase.co';
+const SUPABASE_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImN1bGV6enp1amt3anBkbGFsZnppIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NjYxNzQ2NTIsImV4cCI6MjA4MTc1MDY1Mn0.qKp2IrOQW0YaPvSmIsmSFxcnFB_vPd2D0A6VzZJAhe8';
+const sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+
+// ─── Formato moneda ───────────────────────────────────────
+const COP = new Intl.NumberFormat('es-CO', { style: 'currency', currency: 'COP', maximumFractionDigits: 0 });
+
+// ─── Semana del mes (1-5) ─────────────────────────────────
+function semanaDelMes(fechaStr) {
+  const d = new Date(fechaStr + 'T12:00:00');
+  const dia = d.getDate();
+  if (dia <= 7)  return 1;
+  if (dia <= 14) return 2;
+  if (dia <= 21) return 3;
+  if (dia <= 28) return 4;
+  return 5;
+}
+
+function labelSemana(n, mes) {
+  const limites = { 1:'1–7', 2:'8–14', 3:'15–21', 4:'22–28', 5:'29–31' };
+  return `Semana ${n}  (${limites[n] ?? ''} ${mes})`;
+}
+
+function nombreMes(yyyymm) {
+  const meses = ['Enero','Febrero','Marzo','Abril','Mayo','Junio',
+                 'Julio','Agosto','Septiembre','Octubre','Noviembre','Diciembre'];
+  const m = parseInt(yyyymm.split('-')[1]) - 1;
+  return meses[m];
+}
+
+// ─── Generar reporte ─────────────────────────────────────
+async function generarReporte() {
+  const btn     = document.getElementById('btnGenerar');
+  const status  = document.getElementById('status');
+  const mes     = document.getElementById('sel-mes').value;          // "2026-11"
+  const agrup   = document.getElementById('sel-agrupacion').value;   // semana|dia|todo
+  const orient  = document.getElementById('sel-orientacion').value;  // landscape|portrait
+
+  btn.disabled = true;
+  status.className = 'loading';
+  status.textContent = '⏳ Consultando base de datos...';
+  document.getElementById('preview-section').style.display = 'none';
+
+  // Rango del mes
+  const [anio, numMes] = mes.split('-').map(Number);
+  const fechaInicio = `${mes}-01`;
+  const ultimoDia   = new Date(anio, numMes, 0).getDate();
+  const fechaFin    = `${mes}-${String(ultimoDia).padStart(2,'0')}`;
+
+  try {
+    const { data: fletes, error } = await sb
+      .from('fletes')
+      .select('*, vehiculo:vehiculos(placa, conductor)')
+      .eq('proveedor', 'POSTOBON')
+      .gte('fecha', fechaInicio)
+      .lte('fecha', fechaFin)
+      .order('fecha', { ascending: true });
+
+    if (error) throw new Error(error.message);
+    if (!fletes || fletes.length === 0) {
+      status.className = 'err';
+      status.textContent = '⚠ No hay fletes de Postobón en ese mes.';
+      btn.disabled = false;
+      return;
+    }
+
+    status.textContent = `✅ ${fletes.length} flete(s) encontrados. Generando PDF...`;
+
+    // ── Preview stats ───────────────────────────────────
+    const totalPedidos = fletes.reduce((s,f) => s + (f.no_pedidos || 0), 0);
+    const totalPagado  = fletes.reduce((s,f) => s + (f.precio || 0), 0);
+    document.getElementById('stat-fletes').textContent  = fletes.length;
+    document.getElementById('stat-pedidos').textContent = totalPedidos;
+    document.getElementById('stat-total').textContent   = COP.format(totalPagado)
+      .replace('COP','').trim().replace(/\s/g,'');
+    document.getElementById('preview-section').style.display = 'block';
+
+    // ── Construir PDF ───────────────────────────────────
+    const { jsPDF } = window.jspdf;
+    const doc = new jsPDF({ orientation: orient, unit: 'mm', format: 'a4' });
+
+    const PW   = orient === 'landscape' ? 297 : 210;   // ancho página mm
+    const MARGEN = 10;
+
+    // Cargar logo TAT
+    const logoB64 = await cargarImagen('assets/img/logo_tat.jpg').catch(() => null);
+
+    const mesNombre  = nombreMes(mes);
+    const generadoEn = new Date().toLocaleString('es-CO');
+
+    // ── Agrupar fletes ─────────────────────────────────
+    const grupos = {};
+    for (const f of fletes) {
+      let clave;
+      if (agrup === 'semana') {
+        const sw = semanaDelMes(f.fecha);
+        clave = labelSemana(sw, mesNombre);
+      } else if (agrup === 'dia') {
+        const partes = f.fecha.split('-');
+        clave = `${partes[2]}/${partes[1]}/${partes[0]}  (${f.dia || ''})`;
+      } else {
+        clave = `Noviembre ${anio} – Todos los fletes`;
+      }
+      if (!grupos[clave]) grupos[clave] = [];
+      grupos[clave].push(f);
+    }
+
+    let primeraHoja = true;
+    let grandTotal  = 0;
+    let grandPedidos = 0;
+    let grandFletes  = 0;
+
+    for (const [grupo, rows] of Object.entries(grupos)) {
+      if (!primeraHoja) doc.addPage();
+      primeraHoja = false;
+
+      // ── Encabezado ─────────────────────────────────
+      dibujarEncabezado(doc, logoB64, mesNombre, anio, grupo, generadoEn, PW, MARGEN);
+
+      // ── Tabla ──────────────────────────────────────
+      let subTotal  = 0;
+      let subPedidos = 0;
+
+      const head = [[
+        'FECHA', 'DÍA', 'PLACA', 'CONDUCTOR', 'AUXILIAR',
+        'RUTA / POBLACIÓN', 'PLANILLA', 'PEDIDOS', 'VR. RUTA', 'FLETE PAGADO'
+      ]];
+
+      const body = rows.map(f => {
+        const precio = f.precio || 0;
+        const vruta  = f.valor_ruta || 0;
+        const peds   = f.no_pedidos || 0;
+        subTotal   += precio;
+        subPedidos += peds;
+        const partes = (f.fecha || '').split('-');
+        const fechaFmt = partes.length === 3
+          ? `${partes[2]}/${partes[1]}/${partes[0]}` : f.fecha;
+        return [
+          fechaFmt,
+          f.dia || '',
+          f.vehiculo?.placa || f.placa || '',
+          f.vehiculo?.conductor || f.contratista || '',
+          f.auxiliares || '—',
+          f.poblacion  || f.zona || '',
+          f.no_planilla || '',
+          peds,
+          COP.format(vruta),
+          COP.format(precio)
+        ];
+      });
+
+      // Fila subtotal del grupo
+      body.push([
+        {
+          content: `SUBTOTAL  ${grupo}`,
+          colSpan: 7,
+          styles: { fontStyle: 'bold', fillColor: [255, 237, 213], textColor: [154, 52, 18], halign: 'right' }
+        },
+        {
+          content: subPedidos,
+          styles: { fontStyle: 'bold', fillColor: [255, 237, 213], textColor: [154, 52, 18], halign: 'center' }
+        },
+        { content: '', styles: { fillColor: [255, 237, 213] } },
+        {
+          content: COP.format(subTotal),
+          styles: { fontStyle: 'bold', fillColor: [255, 237, 213], textColor: [154, 52, 18], halign: 'right' }
+        }
+      ]);
+
+      grandTotal   += subTotal;
+      grandPedidos += subPedidos;
+      grandFletes  += rows.length;
+
+      const colWidths = orient === 'landscape'
+        ? { 0:18, 1:14, 2:14, 3:38, 4:36, 5:38, 6:28, 7:14, 8:30, 9:30 }
+        : { 0:16, 1:12, 2:14, 3:30, 4:28, 5:30, 6:24, 7:12, 8:24, 9:24 };
+
+      doc.autoTable({
+        startY: 32,
+        head: head,
+        body: body,
+        theme: 'grid',
+        headStyles: {
+          fillColor: [234, 88, 12],
+          textColor: 255,
+          fontSize: 7,
+          fontStyle: 'bold',
+          halign: 'center',
+          cellPadding: 2
+        },
+        bodyStyles: {
+          fontSize: 6.5,
+          textColor: [30, 30, 30],
+          cellPadding: 1.8,
+          overflow: 'linebreak'
+        },
+        alternateRowStyles: { fillColor: [255, 247, 237] },
+        columnStyles: {
+          0: { cellWidth: colWidths[0], halign: 'center' },
+          1: { cellWidth: colWidths[1], halign: 'center' },
+          2: { cellWidth: colWidths[2], halign: 'center', fontStyle: 'bold' },
+          3: { cellWidth: colWidths[3] },
+          4: { cellWidth: colWidths[4] },
+          5: { cellWidth: colWidths[5] },
+          6: { cellWidth: colWidths[6], halign: 'center' },
+          7: { cellWidth: colWidths[7], halign: 'center' },
+          8: { cellWidth: colWidths[8], halign: 'right' },
+          9: { cellWidth: colWidths[9], halign: 'right' }
+        },
+        margin: { left: MARGEN, right: MARGEN, top: 32 },
+        rowPageBreak: 'avoid',
+        didDrawPage: (data) => {
+          if (data.pageNumber > 1) {
+            dibujarEncabezado(doc, logoB64, mesNombre, anio, grupo, generadoEn, PW, MARGEN);
+          }
+          // Número de página
+          const total = '—'; // se actualiza abajo
+          doc.setFontSize(7);
+          doc.setTextColor(150);
+          doc.text(`Pág. ${data.pageNumber}`, PW - MARGEN, 205, { align: 'right' });
+          doc.setTextColor(0);
+        }
+      });
+    }
+
+    // ── Gran Total (última página) ─────────────────────
+    let finalY = doc.lastAutoTable.finalY + 8;
+    const pageH = orient === 'landscape' ? 210 : 297;
+    if (finalY > pageH - 30) { doc.addPage(); finalY = 20; }
+
+    // Caja gran total
+    doc.setFillColor(234, 88, 12);
+    doc.roundedRect(MARGEN, finalY, PW - MARGEN * 2, 22, 3, 3, 'F');
+
+    doc.setTextColor(255);
+    doc.setFont(undefined, 'bold');
+    doc.setFontSize(9);
+    doc.text('GRAN TOTAL POSTOBÓN ' + mesNombre.toUpperCase() + ' ' + anio,
+      PW / 2, finalY + 7, { align: 'center' });
+
+    doc.setFontSize(8);
+    doc.text(
+      `Fletes: ${grandFletes}     Pedidos: ${grandPedidos}     Total pagado: ${COP.format(grandTotal)}`,
+      PW / 2, finalY + 15, { align: 'center' }
+    );
+    doc.setTextColor(0);
+    doc.setFont(undefined, 'normal');
+
+    // ── Guardar ────────────────────────────────────────
+    const nombreArchivo = `Postobon_${mesNombre}_${anio}.pdf`;
+    doc.save(nombreArchivo);
+
+    status.className = 'ok';
+    status.textContent = `✅ PDF "${nombreArchivo}" descargado correctamente.`;
+
+  } catch (e) {
+    status.className = 'err';
+    status.textContent = '❌ Error: ' + e.message;
+    console.error(e);
+  }
+
+  btn.disabled = false;
+}
+
+// ─── Encabezado de cada hoja ──────────────────────────────
+function dibujarEncabezado(doc, logoB64, mesNombre, anio, grupoLabel, generadoEn, PW, MARGEN) {
+  // Banda naranja superior
+  doc.setFillColor(234, 88, 12);
+  doc.rect(0, 0, PW, 8, 'F');
+
+  // Logo
+  if (logoB64) {
+    try { doc.addImage(logoB64, 'JPEG', MARGEN, 10, 18, 18); } catch(e){}
+  }
+
+  // Títulos
+  doc.setTextColor(0);
+  doc.setFont(undefined, 'bold');
+  doc.setFontSize(11);
+  doc.text('DISTRIBUCIONES DEL EJE CAFETERO SA', PW / 2, 14, { align: 'center' });
+
+  doc.setFontSize(8);
+  doc.setFont(undefined, 'normal');
+  doc.setTextColor(80);
+  doc.text('NIT 901568117-1  ·  TAT  ·  POSTOBÓN', PW / 2, 19, { align: 'center' });
+
+  doc.setFont(undefined, 'bold');
+  doc.setTextColor(234, 88, 12);
+  doc.setFontSize(9);
+  doc.text(`REPORTE DE FLETES – ${mesNombre.toUpperCase()} ${anio}`, PW / 2, 24, { align: 'center' });
+  doc.setTextColor(0);
+
+  // Grupo / semana
+  doc.setFont(undefined, 'bold');
+  doc.setFontSize(7.5);
+  doc.text(grupoLabel, MARGEN + 20, 24);
+
+  // Fecha generación
+  doc.setFont(undefined, 'normal');
+  doc.setFontSize(6.5);
+  doc.setTextColor(130);
+  doc.text('Generado: ' + generadoEn, PW - MARGEN, 24, { align: 'right' });
+  doc.setTextColor(0);
+
+  // Línea separadora
+  doc.setDrawColor(234, 88, 12);
+  doc.setLineWidth(0.4);
+  doc.line(MARGEN, 28, PW - MARGEN, 28);
+  doc.setLineWidth(0.2);
+  doc.setDrawColor(180);
+}
+
+// ─── Cargar imagen como base64 ────────────────────────────
+function cargarImagen(url) {
+  return new Promise((resolve, reject) => {
+    const img = new Image();
+    img.crossOrigin = 'Anonymous';
+    img.onload = () => {
+      const canvas = document.createElement('canvas');
+      canvas.width  = img.width;
+      canvas.height = img.height;
+      canvas.getContext('2d').drawImage(img, 0, 0);
+      resolve(canvas.toDataURL('image/jpeg'));
+    };
+    img.onerror = reject;
+    img.src = url;
+  });
+}
+</script>
+</body>
+</html>

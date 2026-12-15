@@ -14,6 +14,7 @@
     <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.5.31/jspdf.plugin.autotable.min.js"></script>
     <script src="../js/supabase-client.js"></script>
+    <script src="../js/modules/plantilla_semanal.js"></script>
 
     <!-- Mismos estilos base que dashboard (glassmorphism, variables) -->
     <link rel="stylesheet" href="../css/styles.css">
@@ -387,6 +388,80 @@
         @media (max-width: 768px) {
             .page-body { padding: 14px 12px; }
         }
+
+        /* ── Panel Plantilla Semanal ── */
+        #ps-plantilla-panel {
+            display: none;
+            background: rgba(16,185,129,0.04);
+            border: 1px solid rgba(16,185,129,0.2);
+            border-radius: 14px;
+            margin-bottom: 20px;
+            overflow: hidden;
+        }
+        .ps-panel-header {
+            display: flex; align-items: center; justify-content: space-between;
+            padding: 12px 18px;
+            background: rgba(16,185,129,0.08);
+            border-bottom: 1px solid rgba(16,185,129,0.15);
+            flex-wrap: wrap; gap: 10px;
+        }
+        .ps-panel-title {
+            font-size: 0.88rem; font-weight: 700; color: #10b981;
+            display: flex; align-items: center; gap: 8px;
+        }
+        .ps-panel-title i { font-size: 1rem; }
+        #ps-plantilla-count {
+            font-size: 0.75rem; font-weight: 700;
+            background: rgba(16,185,129,0.15); color: #10b981;
+            border: 1px solid rgba(16,185,129,0.3);
+            padding: 2px 10px; border-radius: 20px;
+        }
+        .ps-tabla-wrap { overflow-x: auto; }
+        #ps-plantilla-tabla {
+            width: 100%; border-collapse: collapse; min-width: 640px;
+        }
+        #ps-plantilla-tabla th {
+            padding: 7px 10px; font-size: 0.68rem; font-weight: 700;
+            text-transform: uppercase; letter-spacing: 0.4px;
+            color: var(--text-muted); background: rgba(0,0,0,0.2);
+            border-bottom: 1px solid rgba(16,185,129,0.1);
+            text-align: left;
+        }
+        .ps-row td {
+            padding: 7px 10px; border-bottom: 1px solid rgba(255,255,255,0.04);
+            vertical-align: middle;
+        }
+        .ps-row:hover td { background: rgba(16,185,129,0.05); }
+        .ps-row-done td { opacity: 0.45; }
+        .ps-placa {
+            background: #fbbf24; color: #000; border: 1px solid rgba(0,0,0,0.3);
+            padding: 2px 8px; border-radius: 4px;
+            font-weight: 800; font-family: monospace; font-size: 0.82rem;
+            letter-spacing: 1px; display: inline-block;
+        }
+        .ps-zona-chip {
+            background: rgba(59,130,246,0.12); color: var(--primary);
+            border: 1px solid rgba(59,130,246,0.25);
+            padding: 2px 8px; border-radius: 5px;
+            font-family: monospace; font-size: 0.78rem; font-weight: 700;
+            display: inline-block;
+        }
+        .ps-zona-fl {
+            background: rgba(139,92,246,0.12); color: #a78bfa;
+            border-color: rgba(139,92,246,0.25);
+        }
+        .ps-btn-cargar {
+            display: inline-flex; align-items: center; gap: 5px;
+            padding: 5px 12px; border-radius: 7px; font-size: 0.78rem; font-weight: 700;
+            cursor: pointer; background: rgba(16,185,129,0.15); color: #10b981;
+            border: 1px solid rgba(16,185,129,0.3); font-family: inherit;
+            transition: 0.15s; white-space: nowrap;
+        }
+        .ps-btn-cargar:hover { background: rgba(16,185,129,0.28); transform: translateY(-1px); }
+        .ps-badge-done {
+            display: inline-flex; align-items: center; gap: 4px;
+            font-size: 0.75rem; font-weight: 700; color: #10b981; opacity: 0.7;
+        }
     </style>
 </head>
 <body>
@@ -439,6 +514,35 @@
          VISTA 1: FORMULARIO DE CREACIÓN
     ════════════════════════════════════════════════════ -->
     <div id="view-crear">
+
+        <!-- ── Panel de Plantilla Semanal ── -->
+        <div id="ps-plantilla-panel">
+            <div class="ps-panel-header">
+                <div class="ps-panel-title">
+                    <i class="ri-calendar-check-line"></i>
+                    Rutas del día — plantilla semanal
+                    <span style="font-size:0.72rem;color:var(--text-muted);font-weight:400;">
+                        — clic en <strong style="color:#10b981;">Cargar</strong> para precompletar el formulario
+                    </span>
+                </div>
+                <span id="ps-plantilla-count">0 / 0 programadas</span>
+            </div>
+            <div class="ps-tabla-wrap">
+                <table id="ps-plantilla-tabla">
+                    <thead>
+                        <tr>
+                            <th>Placa</th>
+                            <th>Conductor</th>
+                            <th>Zona</th>
+                            <th>Población</th>
+                            <th>Auxiliar(es)</th>
+                            <th style="width:110px;"></th>
+                        </tr>
+                    </thead>
+                    <tbody id="ps-plantilla-body"></tbody>
+                </table>
+            </div>
+        </div>
 
         <!-- ── Panel selector de planilla (multi-planilla) ── -->
         <div class="planilla-selector-panel">
@@ -565,12 +669,12 @@
 
                     <div class="input-group">
                         <label>Fecha</label>
-                        <input id="fecha" type="date" onchange="actualizarDiaPorFecha(''); onFechaFormularioChange(this.value);">
+                        <input id="fecha" type="date" onchange="actualizarDiaPorFecha(''); onFechaFormularioChange(this.value); setTimeout(function(){ renderPlantillaDia(document.getElementById('dia').value); }, 200);">
                     </div>
 
                     <div class="input-group">
                         <label>Día</label>
-                        <select id="dia">
+                        <select id="dia" onchange="renderPlantillaDia(this.value)">
                             <option value="" disabled selected>Seleccione...</option>
                             <option>Lunes</option>
                             <option>Martes</option>
@@ -1117,6 +1221,12 @@ window.addEventListener('load', async () => {
     // Cargar planillas del día, facturas sueltas y listado de programaciones creadas en vivo
     window.PG_RAZON_SOCIAL_OVERRIDE = rs.toUpperCase();
     await Promise.all([cargarPlanillasDelDia(), cargarSueltasProg(), cargarProgramacionesCreadas()]);
+
+    // Mostrar plantilla del día si ya quedó seleccionado
+    setTimeout(() => {
+        const diaEl = document.getElementById('dia');
+        if (diaEl && diaEl.value) renderPlantillaDia(diaEl.value);
+    }, 400);
 
     // Sobrescribir el botón de guardar para usar nuestra versión
     const btn = document.getElementById('btnGestionarFlete');
@@ -2019,7 +2129,7 @@ async function cargarProgramacionesCreadas() {
                </button>`
             : '';
 
-        return `<tr id="prog-row-${p.id}" class="${isJustCreated}">
+        return `<tr id="prog-row-${p.id}" class="${isJustCreated}" data-placa="${p.placa || ''}" data-zona="${p.zona || ''}">
             <td><span class="badge-plate">${p.placa || '—'}</span></td>
             <td style="font-size:0.82rem;font-weight:600;">${p.contratista || '—'}</td>
             <td style="font-size:0.78rem;">
@@ -2046,6 +2156,9 @@ async function cargarProgramacionesCreadas() {
             </td>
         </tr>`;
     }).join('');
+
+    // Actualizar marcas en la plantilla semanal
+    if (typeof actualizarMarcasPlantilla === 'function') actualizarMarcasPlantilla();
 }
 
 /* ─────────────────────────────────────────────────────────

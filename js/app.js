@@ -991,27 +991,32 @@ async function exportarVehiculosExcel() {
         });
 
         // Siempre exportamos lo que está en memoria (que es lo de la empresa actual)
-        const data = FLOTA_VEHICULOS;
+        // Solo se exportan vehículos activos y temporales (no eliminados)
+        const data = (FLOTA_VEHICULOS || []).filter(v => {
+            const est = _resolverEstadoVehiculo(v);
+            return est === 'activo' || est === 'temporal';
+        });
 
         if (!data || data.length === 0) {
             Swal.close();
-            return Swal.fire({ icon: 'info', title: 'Sin datos', text: 'No hay vehículos para exportar.', background: '#1e293b', color: '#fff' });
+            return Swal.fire({ icon: 'info', title: 'Sin datos', text: 'No hay vehículos activos o temporales para exportar.', background: '#1e293b', color: '#fff' });
         }
 
         // Mapear campos para Excel
         const datosMapeados = data.map(v => ({
             'Placa': v.placa,
+            'Estado': _resolverEstadoVehiculo(v).toUpperCase(),
             'Proveedor': v.proveedor || 'N/A',
             'Carrocería': v.carroceria || 'N/A',
             'Capacidad': v.capacidad || 'N/A',
             'Servicio': v.servicio || 'N/A',
             'Contrato': v.contrato || 'SI',
-            'Conductor': v.conductor,
+            'Conductor': v.conductor || 'N/A',
             'Cédula Conductor': v.cedula_conductor || 'N/A',
             'Teléfono': v.telefono_conductor || 'N/A',
             'Modelo': v.modelo || 'N/A',
             'Contratista': v.contratista || MAPA_CONTRATISTAS[v.placa] || 'N/A',
-            'Doc. Contratista': v.doc_contratista || 'N/A',
+            'Cédula Contratista': v.doc_contratista || v.cedula_conductor || 'N/A',
             'Titular Contrato': v.titular_contrato || 'N/A',
             'Licencia Tránsito': v.licencia_transito || 'N/A',
             'SOAT Venc.': v.soat_vencimiento || 'N/A',
@@ -1024,7 +1029,6 @@ async function exportarVehiculosExcel() {
             'ARL': v.arl_afiliacion || 'N/A',
             'EPS': v.eps_afiliacion || 'N/A',
             'Exámenes Médicos Venc.': v.examenes_medicos_vencimiento || 'N/A',
-            'Estado': _resolverEstadoVehiculo(v).toUpperCase(),
             'Empresa': v.razon_social || 'TYM'
         }));
 
@@ -3725,11 +3729,46 @@ async function exportarExcel() {
         return Swal.fire("Info", `No hay datos para exportar en el periodo ${inicio} ${esRango ? 'al ' + fin : ''}`, "info");
     }
 
-    // Mapear datos incluyendo NOMBRE CONTRATISTA
+    // Cargar vehículos activos y temporales para resolver cédula y contratista real
+    const { data: vehs } = await SupabaseClient.supabase
+        .from('vehiculos')
+        .select('placa, conductor, cedula_conductor, contratista, doc_contratista, estado_vehiculo, activo, razon_social')
+        .neq('estado_vehiculo', 'eliminado')
+        .limit(5000);
+
+    // Mapa placa → datos del vehículo (prioriza activo sobre temporal, misma empresa)
+    const _rsExport = (CURRENT_RAZON_SOCIAL || '').toUpperCase();
+    const vehMapExport = {};
+    (vehs || []).forEach(v => {
+        const key = (v.placa || '').toUpperCase().replace(/[\s-]/g, '');
+        if (!key) return;
+        const estadoV = (v.estado_vehiculo || '').toLowerCase();
+        const esTemporal = estadoV === 'temporal';
+        const mismaRs = !_rsExport || _rsExport === 'GLOBAL' || (v.razon_social || '').toUpperCase() === _rsExport;
+        const baseScore = esTemporal ? 900 : 1000;
+        const doc = (v.doc_contratista || '').trim() || (v.cedula_conductor || '').trim();
+        const score = baseScore + (doc ? 10 : 0) + (mismaRs ? 1 : 0);
+        const prev = vehMapExport[key];
+        if (!prev || score > prev._score) {
+            vehMapExport[key] = {
+                conductor:        (v.conductor || '').trim(),
+                cedula_conductor: (v.cedula_conductor || '').trim(),
+                contratista:      (v.contratista || '').trim(),
+                doc_contratista:  doc,
+                _score:           score
+            };
+        }
+    });
+
+    // Mapear datos incluyendo NOMBRE CONTRATISTA y CÉDULA real
     const datosMapeados = fletes.map(f => {
         // Aplanar datos del vehículo para compatibilidad
         const placa = f.vehiculo?.placa || f.placa || 'N/A';
-        const conductor = f.vehiculo?.conductor || f.contratista || 'N/A';
+        const placaKey = placa.toUpperCase().replace(/[\s-]/g, '');
+        const infoV = vehMapExport[placaKey] || {};
+        const conductor = infoV.conductor || f.vehiculo?.conductor || f.contratista || 'N/A';
+        const contratista = infoV.contratista || MAPA_CONTRATISTAS[placa] || f.contratista || 'N/A';
+        const cedula = infoV.doc_contratista || infoV.cedula_conductor || 'N/A';
 
         return {
             "ID": f.id,
@@ -3737,16 +3776,17 @@ async function exportarExcel() {
             "DIA": f.dia,
             "PROVEEDOR": f.proveedor,
             "PLACA": placa,
-            "NOMBRE CONTRATISTA": MAPA_CONTRATISTAS[placa] || 'N/A',
+            "CÉDULA CONTRATISTA": cedula,
+            "NOMBRE CONTRATISTA": contratista,
             "CONDUCTOR": conductor,
             "AUXILIARES": f.auxiliares || '',
             "ZONA": f.zona,
             "POBLACION": f.poblacion,
             "PLANILLA": f.no_planilla || '',
             "FACTURAS EXTRA": f.facturas_adicionales || '',
-            "ADICIONAL": f.adicionales || 'No', // Nombre real en tabla fletes
-            "V. NEGOCIADO": f.valor_adicional_negociacion || 0, // Nombre real en tabla fletes
-            "RAZÓN": f.razon_adicional_negociacion || '', // Nombre real en tabla fletes
+            "ADICIONAL": f.adicionales || 'No',
+            "V. NEGOCIADO": f.valor_adicional_negociacion || 0,
+            "RAZÓN": f.razon_adicional_negociacion || '',
             "VALOR FLETE": f.precio,
             "PEDIDOS": f.no_pedidos || 0,
             "VALOR RUTA": f.valor_ruta || 0
@@ -4644,6 +4684,14 @@ async function cargarModuloPagos() {
         .order('fecha',  { ascending: true })
         .limit(2000);
 
+    // Filtrar por empresa igual que obtenerFletes() para no mezclar fletes de otra razón social
+    const rsActual = (CURRENT_RAZON_SOCIAL || '').toUpperCase();
+    if (rsActual === 'TAT') {
+        query = query.or('razon_social.eq.TAT,proveedor.eq.POLAR');
+    } else if (rsActual && rsActual !== 'GLOBAL') {
+        query = query.eq('razon_social', rsActual);
+    }
+
     if (proveedor) query = query.eq('proveedor', proveedor);
     if (estado)    query = query.eq('estado_pago', estado);
 
@@ -4664,12 +4712,13 @@ async function cargarModuloPagos() {
     // Determinar quincena del rango seleccionado
     const _periodoQ = _calcPeriodoQuincena(desde);
 
-    // Cargar vehículos y descuentos en paralelo.
-    // Siempre consultamos vehículos frescos desde Supabase (con filtro correcto
-    // de empresa via _getRazonSocialUsuario) para garantizar que doc_contratista
-    // esté disponible independientemente de si FLOTA_VEHICULOS ya fue cargado.
-    const [resVehiculos, { data: dqRows }] = await Promise.all([
+    // Cargar vehículos (de la empresa para caché y todos para resolver cédulas cruzadas como POLAR) y descuentos en paralelo.
+    const [resVehiculos, { data: vehiculosTodos }, { data: dqRows }] = await Promise.all([
         SupabaseClient.vehiculos.getAll(),
+        SupabaseClient.supabase
+            .from('vehiculos')
+            .select('placa, conductor, cedula_conductor, contratista, doc_contratista, estado_vehiculo, activo, razon_social')
+            .limit(5000),
         SupabaseClient.supabase
             .from('descuentos_quincena')
             .select('placa, seguridad, vales')
@@ -4683,13 +4732,36 @@ async function cargarModuloPagos() {
     const dqMap = {}; // placa → { seguridad, vales }
     (dqRows || []).forEach(r => { dqMap[r.placa] = { seguridad: r.seguridad || 0, vales: r.vales || 0 }; });
 
-    const vehiculoMap = {}; // placa normalizada → { contratista, doc_contratista }
-    vehiculosSource.forEach(v => {
+    // Construir mapa priorizando: activo/temporal > eliminado, con cédula > sin cédula, misma empresa > otra empresa
+    // Los vehículos activos y temporales siempre tienen prioridad sobre eliminados (score base 1000 vs 0).
+    // Si un activo/temporal no tiene doc_contratista, se usa cedula_conductor como fallback.
+    const vehiculoMap = {}; // placa normalizada → { contratista, doc_contratista, conductor, cedula_conductor, _score }
+    const _allVehs = (vehiculosTodos && vehiculosTodos.length > 0) ? vehiculosTodos : vehiculosSource;
+    _allVehs.forEach(v => {
         const key = (v.placa || '').toUpperCase().replace(/[\s-]/g, '');
-        if (key) {
+        if (!key) return;
+        const estadoV = (v.estado_vehiculo || '').toLowerCase();
+        const esEliminado = estadoV === 'eliminado';
+        const esTemporal  = estadoV === 'temporal';
+        const esActivo    = estadoV === 'activo' || (!estadoV && v.activo !== false);
+        // Fallback: si no hay doc_contratista, usar cedula_conductor
+        const doc  = (v.doc_contratista || '').trim() || (v.cedula_conductor || '').trim();
+        const cont = (v.contratista || '').trim() || (v.conductor || '').trim();
+        const cedConductor = (v.cedula_conductor || '').trim();
+        const nomConductor = (v.conductor || '').trim();
+        const mismaRs = !rsActual || rsActual === 'GLOBAL' || (v.razon_social || '').toUpperCase() === rsActual;
+        // Activos y temporales puntúan alto (1000), eliminados bajo (0)
+        const baseScore = esEliminado ? 0 : (esTemporal ? 900 : 1000);
+        const score = baseScore + (doc ? 10 : 0) + (mismaRs ? 1 : 0);
+
+        const prev = vehiculoMap[key];
+        if (!prev || score > prev._score) {
             vehiculoMap[key] = {
-                contratista: (v.contratista || '').trim(),
-                doc_contratista: (v.doc_contratista || '').trim()
+                contratista: cont || prev?.contratista || '',
+                doc_contratista: doc || prev?.doc_contratista || '',
+                conductor: nomConductor || prev?.conductor || '',
+                cedula_conductor: cedConductor || prev?.cedula_conductor || '',
+                _score: score
             };
         }
     });
@@ -4856,7 +4928,8 @@ function _construirInformeQuincena(fletes, dqMap, vehiculoMap, desde, hasta, per
         const placaKey = (f.placa || '').toUpperCase().replace(/[\s-]/g, '');
         const infoVeh = vehiculoMap[placaKey] || {};
         const nombreContratista = (infoVeh.contratista || f.contratista || 'Sin contratista').trim();
-        const docContratista = (infoVeh.doc_contratista || '').trim() || `SIN CÉDULA — ${nombreContratista}`;
+        // Usar doc_contratista; si no existe, intentar cedula_conductor como fallback
+        const docContratista = (infoVeh.doc_contratista || infoVeh.cedula_conductor || '').trim() || `SIN CÉDULA — ${nombreContratista}`;
 
         if (!porPlacaMap[placaKey]) {
             const dq = dqMap[f.placa] || dqMap[placaKey] || { seguridad: 0, vales: 0 };
@@ -5135,13 +5208,16 @@ function exportarInformeQuincenaExcel() {
         const ret = esPagado ? Number(f.desc_retencion || 0) : Math.round(precio * 0.02);
         fBruto += precio;
         fRet   += ret;
+        // Usar doc_contratista; fallback a cedula_conductor si está vacío
+        const cedulaInforme = (infoV.doc_contratista || infoV.cedula_conductor || '').trim() || 'SIN CÉDULA';
+        const conductorInforme = (infoV.conductor || f.contratista || '').trim();
 
         aoaFletes.push([
             f.fecha || '',
             f.placa || '',
-            infoV.doc_contratista || 'SIN CÉDULA',
-            infoV.contratista || f.contratista || '',
-            f.contratista || '',
+            cedulaInforme,
+            (infoV.contratista || f.contratista || '').trim(),
+            conductorInforme,
             f.proveedor || '',
             f.poblacion || '',
             precio,

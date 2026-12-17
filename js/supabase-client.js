@@ -164,7 +164,8 @@ async function obtenerVehiculos() {
         let query = _supabase
             .from('vehiculos')
             .select('*')
-            .order('placa', { ascending: true });
+            .order('placa', { ascending: true })
+            .limit(5000);
 
         // Aplicar filtro de empresa si existe (AISLAMIENTO ESTRICTO)
         // EXCEPCION: El rol 'caja' no filtra por empresa aquí si quisieras que vean vehículos,

@@ -1,5 +1,6 @@
 {
   "devDependencies": {
+    "@supabase/supabase-js": "^2.120.1",
     "xlsx": "^0.18.5"
   }
 }

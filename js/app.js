@@ -4920,6 +4920,16 @@ async function cargarModuloPagos() {
 
 let ULTIMO_INFORME_QUINCENA = null;
 
+// Clasifica el proveedor de un flete para las columnas DQS ALPINA / FDOS FLEISHMAN / CDOS ZENU
+function _clasificarProvInforme(prov) {
+    const p = String(prov || '').toUpperCase();
+    if (p.includes('FLEISCH') && p.includes('ALPINA')) return 'MIXTO_AF';
+    if (p.includes('FLEISCH')) return 'FLEISCHMANN';
+    if (p.includes('ALPINA')) return 'ALPINA';
+    if (p.includes('ZEN')) return 'ZENU';
+    return 'OTRO';
+}
+
 function _construirInformeQuincena(fletes, dqMap, vehiculoMap, desde, hasta, periodoQ) {
     const TASA_RETENCION = 0.02;
     const porPlacaMap = {};
@@ -4938,6 +4948,9 @@ function _construirInformeQuincena(fletes, dqMap, vehiculoMap, desde, hasta, per
                 doc_contratista: docContratista,
                 contratista: nombreContratista,
                 cantidad: 0,
+                alpina: 0,
+                fleischmann: 0,
+                zenu: 0,
                 bruto: 0,
                 retencion: 0,
                 seguridad: Number(dq.seguridad || 0),
@@ -4953,6 +4966,11 @@ function _construirInformeQuincena(fletes, dqMap, vehiculoMap, desde, hasta, per
         const ret = esPagado ? Number(f.desc_retencion || 0) : Math.round(precio * TASA_RETENCION);
 
         item.cantidad += 1;
+        const provCls = _clasificarProvInforme(f.proveedor);
+        if (provCls === 'ALPINA') item.alpina += precio;
+        else if (provCls === 'FLEISCHMANN') item.fleischmann += precio;
+        else if (provCls === 'ZENU') item.zenu += precio;
+        else if (provCls === 'MIXTO_AF') { item.alpina += precio / 2; item.fleischmann += precio / 2; }
         item.bruto += precio;
         item.retencion += ret;
         if (esPagado) item.pagados += 1;
@@ -4975,6 +4993,9 @@ function _construirInformeQuincena(fletes, dqMap, vehiculoMap, desde, hasta, per
                 contratista: p.contratista,
                 placas: [],
                 cantidad: 0,
+                alpina: 0,
+                fleischmann: 0,
+                zenu: 0,
                 bruto: 0,
                 retencion: 0,
                 seguridad: 0,
@@ -4985,6 +5006,9 @@ function _construirInformeQuincena(fletes, dqMap, vehiculoMap, desde, hasta, per
         const c = porCedulaMap[cedKey];
         c.placas.push(p.placa);
         c.cantidad += p.cantidad;
+        c.alpina += p.alpina;
+        c.fleischmann += p.fleischmann;
+        c.zenu += p.zenu;
         c.bruto += p.bruto;
         c.retencion += p.retencion;
         c.seguridad += p.seguridad;
@@ -5002,11 +5026,15 @@ function _construirInformeQuincena(fletes, dqMap, vehiculoMap, desde, hasta, per
     const tbodyCed = document.getElementById('tablaInformeCedula');
     if (tbodyCed) {
         if (porCedula.length === 0) {
-            tbodyCed.innerHTML = '<tr><td colspan="9" style="text-align:center;color:var(--text-muted);">Sin datos</td></tr>';
+            tbodyCed.innerHTML = '<tr><td colspan="12" style="text-align:center;color:var(--text-muted);">Sin datos</td></tr>';
         } else {
             let totBruto = 0, totRet = 0, totSeg = 0, totVal = 0, totNeto = 0, totFletes = 0;
+            let totAlpina = 0, totFleis = 0, totZenu = 0;
             const rowsHtml = porCedula.map(c => {
                 totFletes += c.cantidad;
+                totAlpina += c.alpina;
+                totFleis += c.fleischmann;
+                totZenu += c.zenu;
                 totBruto += c.bruto;
                 totRet += c.retencion;
                 totSeg += c.seguridad;
@@ -5020,6 +5048,9 @@ function _construirInformeQuincena(fletes, dqMap, vehiculoMap, desde, hasta, per
                         <td>${c.contratista}</td>
                         <td><span style="font-size:0.78rem; color:#94a3b8;">${c.placas.join(', ')}</span></td>
                         <td style="text-align:center;">${c.cantidad}</td>
+                        <td style="color:#7dd3fc;">${moneyFormatter.format(c.alpina)}</td>
+                        <td style="color:#a5b4fc;">${moneyFormatter.format(c.fleischmann)}</td>
+                        <td style="color:#fdba74;">${moneyFormatter.format(c.zenu)}</td>
                         <td>${moneyFormatter.format(c.bruto)}</td>
                         <td style="color:#fbbf24;">${moneyFormatter.format(c.retencion)}</td>
                         <td style="color:#c4b5fd;">${moneyFormatter.format(c.seguridad)}</td>
@@ -5032,6 +5063,9 @@ function _construirInformeQuincena(fletes, dqMap, vehiculoMap, desde, hasta, per
                 <tr style="background:rgba(56,189,248,0.08); font-weight:700; border-top:2px solid rgba(56,189,248,0.3);">
                     <td colspan="3">TOTAL GENERAL (${porCedula.length} cédula${porCedula.length !== 1 ? 's' : ''})</td>
                     <td style="text-align:center;">${totFletes}</td>
+                    <td style="color:#7dd3fc;">${moneyFormatter.format(totAlpina)}</td>
+                    <td style="color:#a5b4fc;">${moneyFormatter.format(totFleis)}</td>
+                    <td style="color:#fdba74;">${moneyFormatter.format(totZenu)}</td>
                     <td>${moneyFormatter.format(totBruto)}</td>
                     <td style="color:#fbbf24;">${moneyFormatter.format(totRet)}</td>
                     <td style="color:#c4b5fd;">${moneyFormatter.format(totSeg)}</td>
@@ -5046,7 +5080,7 @@ function _construirInformeQuincena(fletes, dqMap, vehiculoMap, desde, hasta, per
     const tbodyPlaca = document.getElementById('tablaInformePlacaCedula');
     if (tbodyPlaca) {
         if (porPlaca.length === 0) {
-            tbodyPlaca.innerHTML = '<tr><td colspan="10" style="text-align:center;color:var(--text-muted);">Sin datos</td></tr>';
+            tbodyPlaca.innerHTML = '<tr><td colspan="13" style="text-align:center;color:var(--text-muted);">Sin datos</td></tr>';
         } else {
             tbodyPlaca.innerHTML = porPlaca.map(p => {
                 const badgeColor = p.estado === 'PAGADO'
@@ -5062,6 +5096,9 @@ function _construirInformeQuincena(fletes, dqMap, vehiculoMap, desde, hasta, per
                             : p.doc_contratista}</strong></td>
                         <td>${p.contratista}</td>
                         <td style="text-align:center;">${p.cantidad}</td>
+                        <td style="color:#7dd3fc;">${moneyFormatter.format(p.alpina)}</td>
+                        <td style="color:#a5b4fc;">${moneyFormatter.format(p.fleischmann)}</td>
+                        <td style="color:#fdba74;">${moneyFormatter.format(p.zenu)}</td>
                         <td>${moneyFormatter.format(p.bruto)}</td>
                         <td style="color:#fbbf24;">${moneyFormatter.format(p.retencion)}</td>
                         <td style="color:#c4b5fd;">${moneyFormatter.format(p.seguridad)}</td>
@@ -5108,17 +5145,36 @@ function exportarInformeQuincenaExcel() {
         }
     };
 
+    // Bloque de firmas al final de cada hoja (Proyectó / Revisó / Contabilizó)
+    const agregarBloqueFirmas = (aoa, posiciones) => {
+        const numCols = aoa[3].length;
+        const filaVacia = () => new Array(numCols).fill('');
+        const filaCon = (textos) => {
+            const fila = new Array(numCols).fill('');
+            posiciones.forEach((col, i) => { fila[col] = textos[i]; });
+            return fila;
+        };
+        aoa.push(filaVacia());                                     // separación
+        aoa.push(filaVacia());                                     // espacio para firmar
+        aoa.push(filaCon(['________________________', '________________________', '________________________']));
+        aoa.push(filaCon(['PROYECTÓ', 'REVISÓ', 'CONTABILIZÓ']));
+        aoa.push(filaCon(['Logística', 'Gestión Humana', 'Contabilidad']));
+    };
+
     // ── HOJA 1: PAGO CONSOLIDADO POR CÉDULA DEL CONTRATISTA ──
     const aoaCedula = [
         [`INFORME DE PAGOS QUINCENAL — CONSOLIDADO POR CÉDULA (${empresa})`],
         [`Período: ${desde} al ${hasta} (${periodoQ || 'Quincena'})   |   Generado: ${generado}`],
         [],
-        ['Cédula / NIT', 'Contratista / Dueño', 'Placas Asociadas', 'Cant. Fletes', 'Total Bruto', 'Retención (2%)', 'Seguridad', 'Vales', 'Total Neto a Pagar']
+        ['Cédula / NIT', 'Contratista / Dueño', 'Placas Asociadas', 'Cant. Fletes', 'DQS ALPINA', 'FDOS FLEISHMAN', 'CDOS ZENU', 'Total Bruto', 'Retención (2%)', 'Seguridad', 'Vales', 'Total Neto a Pagar']
     ];
 
-    let cFletes = 0, cBruto = 0, cRet = 0, cSeg = 0, cVal = 0, cNeto = 0;
+    let cFletes = 0, cBruto = 0, cRet = 0, cSeg = 0, cVal = 0, cNeto = 0, cAlpina = 0, cFleis = 0, cZenu = 0;
     porCedula.forEach(c => {
         cFletes += c.cantidad;
+        cAlpina += c.alpina;
+        cFleis  += c.fleischmann;
+        cZenu   += c.zenu;
         cBruto  += c.bruto;
         cRet    += c.retencion;
         cSeg    += c.seguridad;
@@ -5130,6 +5186,9 @@ function exportarInformeQuincenaExcel() {
             c.contratista,
             c.placas.join(', '),
             c.cantidad,
+            c.alpina,
+            c.fleischmann,
+            c.zenu,
             c.bruto,
             c.retencion,
             c.seguridad,
@@ -5139,27 +5198,31 @@ function exportarInformeQuincenaExcel() {
     });
     aoaCedula.push([
         `TOTAL GENERAL (${porCedula.length} cédulas)`, '', '',
-        cFletes, cBruto, cRet, cSeg, cVal, cNeto
+        cFletes, cAlpina, cFleis, cZenu, cBruto, cRet, cSeg, cVal, cNeto
     ]);
+    agregarBloqueFirmas(aoaCedula, [1, 5, 9]);
 
     const ws1 = XLSX.utils.aoa_to_sheet(aoaCedula);
     ws1['!merges'] = [
-        { s: { r: 0, c: 0 }, e: { r: 0, c: 8 } },
-        { s: { r: 1, c: 0 }, e: { r: 1, c: 8 } }
+        { s: { r: 0, c: 0 }, e: { r: 0, c: 11 } },
+        { s: { r: 1, c: 0 }, e: { r: 1, c: 11 } }
     ];
-    aplicarFormato(ws1, [18, 32, 26, 13, 18, 16, 16, 16, 20], [4, 5, 6, 7, 8], 4);
+    aplicarFormato(ws1, [18, 32, 26, 13, 16, 16, 16, 18, 16, 16, 16, 20], [4, 5, 6, 7, 8, 9, 10, 11], 4);
 
     // ── HOJA 2: PAGO POR PLACA Y CÉDULA DEL CONTRATISTA ──
     const aoaPlaca = [
         [`INFORME DE PAGOS QUINCENAL — DETALLE POR PLACA Y CÉDULA (${empresa})`],
         [`Período: ${desde} al ${hasta} (${periodoQ || 'Quincena'})   |   Generado: ${generado}`],
         [],
-        ['Placa', 'Cédula Contratista', 'Contratista / Dueño', 'Cant. Fletes', 'Total Bruto', 'Retención (2%)', 'Seguridad', 'Vales', 'Neto a Pagar', 'Estado']
+        ['Placa', 'Cédula Contratista', 'Contratista / Dueño', 'Cant. Fletes', 'DQS ALPINA', 'FDOS FLEISHMAN', 'CDOS ZENU', 'Total Bruto', 'Retención (2%)', 'Seguridad', 'Vales', 'Neto a Pagar', 'Estado']
     ];
 
-    let pFletes = 0, pBruto = 0, pRet = 0, pSeg = 0, pVal = 0, pNeto = 0;
+    let pFletes = 0, pBruto = 0, pRet = 0, pSeg = 0, pVal = 0, pNeto = 0, pAlpina = 0, pFleis = 0, pZenu = 0;
     porPlaca.forEach(p => {
         pFletes += p.cantidad;
+        pAlpina += p.alpina;
+        pFleis  += p.fleischmann;
+        pZenu   += p.zenu;
         pBruto  += p.bruto;
         pRet    += p.retencion;
         pSeg    += p.seguridad;
@@ -5171,6 +5234,9 @@ function exportarInformeQuincenaExcel() {
             docPlaca,
             p.contratista,
             p.cantidad,
+            p.alpina,
+            p.fleischmann,
+            p.zenu,
             p.bruto,
             p.retencion,
             p.seguridad,
@@ -5181,15 +5247,16 @@ function exportarInformeQuincenaExcel() {
     });
     aoaPlaca.push([
         `TOTAL GENERAL (${porPlaca.length} placas)`, '', '',
-        pFletes, pBruto, pRet, pSeg, pVal, pNeto, ''
+        pFletes, pAlpina, pFleis, pZenu, pBruto, pRet, pSeg, pVal, pNeto, ''
     ]);
+    agregarBloqueFirmas(aoaPlaca, [1, 5, 9]);
 
     const ws2 = XLSX.utils.aoa_to_sheet(aoaPlaca);
     ws2['!merges'] = [
-        { s: { r: 0, c: 0 }, e: { r: 0, c: 9 } },
-        { s: { r: 1, c: 0 }, e: { r: 1, c: 9 } }
+        { s: { r: 0, c: 0 }, e: { r: 0, c: 12 } },
+        { s: { r: 1, c: 0 }, e: { r: 1, c: 12 } }
     ];
-    aplicarFormato(ws2, [12, 20, 32, 13, 18, 16, 16, 16, 20, 14], [4, 5, 6, 7, 8], 4);
+    aplicarFormato(ws2, [12, 20, 32, 13, 16, 16, 16, 18, 16, 16, 16, 20, 14], [4, 5, 6, 7, 8, 9, 10, 11], 4);
 
     // ── HOJA 3: DETALLE FLETE A FLETE ──
     const aoaFletes = [
@@ -5231,6 +5298,7 @@ function exportarInformeQuincenaExcel() {
         `TOTAL (${fletes.length} fletes)`, '', '', '', '', '', '',
         fBruto, fRet, '', '', ''
     ]);
+    agregarBloqueFirmas(aoaFletes, [1, 5, 9]);
 
     const ws3 = XLSX.utils.aoa_to_sheet(aoaFletes);
     ws3['!merges'] = [
